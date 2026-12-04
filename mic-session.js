@@ -34,9 +34,13 @@
       const mine = ++generation;
       let s = null;
       try {
+        // iPhone : la demande de micro et la reprise du son partent toutes deux
+        // dans le geste de l'utilisateur, avant tout await.
         ctx = ctx || deps.createContext();
-        await ctx.resume();
-        s = await deps.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        const resumed = Promise.resolve(ctx.resume()).catch(() => {});
+        const asked = deps.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        s = await asked;
+        await resumed;
         if (mine !== generation) { // arrêté pendant la demande
           s.getTracks().forEach((t) => t.stop());
           return { status: "cancelled" };
@@ -54,7 +58,7 @@
         release();
         if (mine === generation) state = "idle";
         const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
-        return { status: "error", kind: denied ? "denied" : "failed", error: e };
+        return { status: "error", kind: denied ? "denied" : "failed", name: (e && e.name) || "Error", error: e };
       }
     }
 

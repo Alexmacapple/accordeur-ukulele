@@ -121,3 +121,25 @@ test("redémarrage après arrêt : nouvelle piste active, l'ancienne reste arrê
   assert.equal(env.tracks[0].readyState, "ended");
   s.stop();
 });
+
+test("iPhone : la demande de micro part dès l'appui, sans attendre la reprise du contexte audio", async () => {
+  const env = fakeEnv();
+  let calls = 0;
+  const gum = env.getUserMedia;
+  env.ctx.resume = () => new Promise((r) => setTimeout(() => { env.ctx.state = "running"; r(); }, 30));
+  const s = createMicSession({
+    getUserMedia: (c) => { calls++; return gum(c); }, createContext: env.createContext,
+    requestFrame: env.requestFrame, cancelFrame: env.cancelFrame, onFrame() {}
+  });
+  const p = s.start();
+  assert.equal(calls, 1, "getUserMedia doit être appelé dans le même geste, avant tout await");
+  assert.equal((await p).status, "started");
+  assert.equal(env.ctx.state, "running", "le contexte audio est bien repris");
+  s.stop();
+});
+
+test("erreur : le nom technique de l'erreur est renvoyé pour le message", async () => {
+  const env = fakeEnv({ deny: true });
+  const r = await session(env).start();
+  assert.equal(r.name, "NotAllowedError");
+});

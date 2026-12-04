@@ -16,6 +16,7 @@
     { id: "uke-low-g", label: "Ukulélé low G (sol grave)", strings: [55, 60, 64, 69] },
     { id: "baritone", label: "Ukulélé baryton", strings: [50, 55, 59, 64] },
     { id: "guitar", label: "Guitare standard", strings: [40, 45, 50, 55, 59, 64] },
+    { id: "guitalele", label: "Guitalélé (= guitare capo 5)", strings: [45, 50, 55, 60, 64, 69] },
     { id: "bass", label: "Basse 4 cordes standard", strings: [28, 33, 38, 43] },
     { id: "mandolin", label: "Mandoline / violon (quintes)", strings: [55, 62, 69, 76] },
     { id: "diato-dad", label: "Diatonique 3 cordes, ré la ré", strings: [50, 57, 62] },

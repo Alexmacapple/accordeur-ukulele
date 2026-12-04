@@ -98,3 +98,11 @@ test("options de détection : une valeur 0 est respectée (minClarity)", () => {
   assert.equal(T.detectPitch(noise, 48000), null, "par défaut, le bruit ne donne aucune note");
   assert.notEqual(T.detectPitch(noise, 48000, { minClarity: 0 }), null, "minClarity 0 doit désactiver le seuil, pas être remplacé par 0,8");
 });
+
+test("préréglage guitalélé : guitare capo 5 (A2 D3 G3 C4 E4 A4)", () => {
+  const p = T.PRESETS.find((x) => x.id === "guitalele");
+  assert.ok(p, "préréglage guitalele absent");
+  const guitar = T.PRESETS.find((x) => x.id === "guitar").strings;
+  assert.deepEqual(p.strings, guitar.map((m) => m + 5));
+  assert.deepEqual(p.strings, T.parseTuning("A2 D3 G3 C4 E4 A4").strings);
+});

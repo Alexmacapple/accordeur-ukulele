@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7a3f1d">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='12' fill='%237a3f1d'/%3E%3Ccircle cx='16' cy='18' r='4' fill='%23fff7ef'/%3E%3C/svg%3E">
-<meta name="apple-mobile-web-app-title" content="Accordeur">
-<title>Accordeur ukulélé</title>
+<meta name="apple-mobile-web-app-title" content="Accordélé">
+<title>Accordélé, accordeur ukulélé, guitalélé, guitare et basse</title>
 <style>
 /* VOICE : atelier de luthier, calme et précis.
    IDEA : la tête de manche d'un ukulélé, une cheville par corde.
@@ -22,7 +26,10 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{background:var(--wood);color:var(--wood-ink);padding:14px max(5vw,16px)}
-header h1{margin:0;font-size:20px;font-weight:700}
+header h1{margin:0;font-size:22px;font-weight:800}
+header h1 span{display:block;font-size:14px;font-weight:500;opacity:.9}
+.install{margin-top:8px}
+.install .apply{min-height:46px;margin-top:4px}
 main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px) 40px}
 .dial{position:relative;background:var(--panel);border-radius:20px;padding:12px 12px 18px;text-align:center}
 .dial svg{width:100%;height:auto;display:block}
@@ -68,7 +75,7 @@ input[aria-invalid=true]{border-color:var(--off)}
 </style>
 </head>
 <body>
-<header><h1>Accordeur ukulélé, mandoline, guitare et basse</h1></header>
+<header><h1>Accordélé <span>accordeur ukulélé, guitalélé, guitare, basse et mandoline</span></h1></header>
 <main>
   <section class="dial idle" id="dial" aria-label="Cadran d'accordage">
     <svg viewBox="0 0 300 170" aria-hidden="true">
@@ -107,6 +114,12 @@ input[aria-invalid=true]{border-color:var(--off)}
     <p class="small" id="custom-help">Notes séparées par des espaces, avec l'octave : D3 A3 D4, Ré3 La3 Ré4, F#3 ou Sib3. Repère : le la du diapason est A4, le do du milieu du piano C4.</p>
     <p class="err" id="custom-err" hidden></p>
   </form>
+
+  <section class="install" id="install" hidden aria-labelledby="h-install">
+    <h2 id="h-install">Installer l'application</h2>
+    <button type="button" class="apply" id="install-btn" hidden>Installer Accordélé</button>
+    <p class="small" id="install-help"></p>
+  </section>
 </main>
 <script src="tuner-core.js"></script>
 <script src="mic-session.js"></script>
@@ -119,6 +132,8 @@ input[aria-invalid=true]{border-color:var(--off)}
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* stockage indisponible : réglages non mémorisés */ } }
   };
   const A4_MIN = 415, A4_MAX = 466;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const validA4 = (v) => Number.isInteger(v) && v >= A4_MIN && v <= A4_MAX;
 
   const customText = store.get("custom", "D3 A3 D4");
@@ -279,9 +294,12 @@ input[aria-invalid=true]{border-color:var(--off)}
     if (r.status === "busy" || r.status === "cancelled") return;
     setButton(false, "Démarrer le micro");
     setIdle("Micro arrêté");
+    const how = isIOS
+      ? "Sur iPhone : dans Safari, touche « aA » (ou l'icône à gauche de l'adresse), puis Réglages du site web, Micro : Autoriser, et recharge la page. Vérifie aussi Réglages, Apps, Safari, Micro. Si la page s'est ouverte dans une autre app (Messages, Mail, WhatsApp…), ouvre-la dans Safari."
+      : "Autorise le micro pour ce site dans les réglages du navigateur (souvent l'icône à gauche de l'adresse), puis recharge la page.";
     $("error").innerHTML = r.kind === "denied"
-      ? `<p class="err">Micro refusé. Autorise le micro pour ce site dans les réglages du navigateur, puis réessaie.</p>`
-      : `<p class="err">Le micro n'a pas pu démarrer. Vérifie qu'aucune autre application ne l'utilise, puis réessaie.</p>`;
+      ? `<p class="err">Micro refusé. ${how} <small>(${r.name})</small></p>`
+      : `<p class="err">Le micro n'a pas pu démarrer. Vérifie qu'aucune autre application ne l'utilise, puis réessaie. <small>(${r.name})</small></p>`;
   }
 
   function stop() {
@@ -349,6 +367,34 @@ input[aria-invalid=true]{border-color:var(--off)}
     }
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && mic.state !== "idle") stop(); });
+
+  // Installation : bouton natif (Chrome, Edge, Android), sinon la marche à suivre.
+  if (!isStandalone) {
+    $("install").hidden = false;
+    $("install-help").textContent = isIOS
+      ? "Sur iPhone ou iPad : dans Safari, touche Partager (le carré avec une flèche), puis « Sur l'écran d'accueil »."
+      : "Dans le menu du navigateur : « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
+  }
+  let installEvent = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installEvent = e;
+    $("install").hidden = false;
+    $("install-btn").hidden = false;
+    $("install-help").textContent = "L'accordeur s'ouvrira comme une app, depuis l'écran d'accueil.";
+  });
+  $("install-btn").addEventListener("click", async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    const choice = await installEvent.userChoice;
+    installEvent = null;
+    $("install-btn").hidden = true;
+    if (choice.outcome === "accepted") $("install").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* hors ligne indisponible, l'accordeur marche quand même */ });
+  }
 
   renderStrings();
   if (customParsed.error && preset.id === "custom") showCustomError(`Accordage enregistré illisible : ${customParsed.error}`);
