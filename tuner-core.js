@@ -144,22 +144,39 @@
   }
 
   // Petit micro qui perd les graves (téléphone) : la fondamentale disparaît et l'on
-  // entend l'octave (k = 2) ou la douzième (k = 3). On ne retient la corde du dessous
-  // que si le signal contient aussi un autre partiel de cette corde, absent d'une vraie
-  // note : 1,5 × f pour l'octave, 2/3 × f pour la douzième. Une corde simplement très
-  // désaccordée n'a pas ce partiel et garde sa propre lecture.
-  const PARTIAL_RATIO = 0.06;
+  // entend l'octave (k = 2) ou la douzième (k = 3) de la corde.
+  // Corde fixée : la corde visée est connue, on garde l'octave de lecture la plus
+  // proche d'elle (une corde ne se désaccorde pas d'une octave).
+  // Mode automatique : on ne ramène la note à f/k que si le signal contient un autre
+  // partiel de cette note plus grave (f/2 ou 1,5 f pour l'octave ; f/3, 2f/3 ou 4f/3
+  // pour la douzième), absent d'une vraie note. Sans ce témoin, une octave seule est
+  // indiscernable d'une vraie note plus aiguë : la lecture reste telle quelle.
+  const PARTIAL_RATIO = 0.02;   // témoin suffisant
+  const STRONG_RATIO = 0.25;    // témoin exigé quand la note lue est déjà une corde
+  const WITNESSES = [[2, [0.5, 1.5]], [3, [1 / 3, 2 / 3, 4 / 3]]];
   function correctOctave(freq, strings, a4, lockedIndex, buf, sampleRate) {
-    if (!strings.length || !buf || !sampleRate) return freq;
-    const targets = lockedIndex >= 0 && lockedIndex < strings.length ? [strings[lockedIndex]] : strings;
-    const dist = (f) => Math.min(...targets.map((m) => Math.abs(cents(f, midiToFreq(m, a4)))));
-    if (dist(freq) <= 100) return freq;
-    const heard = amplitudeAt(buf, sampleRate, freq);
+    if (lockedIndex >= 0 && lockedIndex < strings.length) {
+      const target = midiToFreq(strings[lockedIndex], a4);
+      let best = freq;
+      for (const k of [2, 3]) if (Math.abs(cents(freq / k, target)) < Math.abs(cents(best, target))) best = freq / k;
+      return Math.abs(cents(freq, target)) > 600 ? best : freq;
+    }
+    if (!buf || !sampleRate) return freq;
+    // Référence : le plus fort des partiels 1 à 3 de la note lue (la fondamentale lue
+    // peut être muette quand le détecteur a déjà retrouvé la bonne corde).
+    const heard = Math.max(...[1, 2, 3].map((h) => h * freq < sampleRate / 2 ? amplitudeAt(buf, sampleRate, h * freq) : 0));
     if (!(heard > 0)) return freq;
-    for (const k of [2, 3]) {
-      if (dist(freq / k) > 50) continue;
-      const witness = k === 2 ? freq * 1.5 : freq * 2 / 3;
-      if (amplitudeAt(buf, sampleRate, witness) >= PARTIAL_RATIO * heard) return freq / k;
+    // Témoin à plus de 4,5 raies du partiel entendu et de son double : sinon la fuite de la fenêtre le simule.
+    const minSep = 4.5 * sampleRate / buf.length;
+    const near = (f) => strings.length ? Math.min(...strings.map((m) => Math.abs(cents(f, midiToFreq(m, a4))))) : Infinity;
+    const ratio = near(freq) <= 50 ? STRONG_RATIO : PARTIAL_RATIO;
+    for (const [k, ws] of WITNESSES) {
+      if (freq / k < 38) continue;
+      if (strings.length && near(freq / k) > 300) continue;
+      for (const w of ws) {
+        if (Math.abs(w - 1) * freq < minSep || Math.abs(w - 2) * freq < minSep) continue;
+        if (amplitudeAt(buf, sampleRate, freq * w) >= ratio * heard) return freq / k;
+      }
     }
     return freq;
   }

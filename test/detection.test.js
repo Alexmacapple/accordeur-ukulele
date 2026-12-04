@@ -137,10 +137,13 @@ test("octave entendue au lieu de la corde : ramenée à la corde (micro qui perd
   assert.ok(Math.abs(T.cents(c(440, 220, NO_FUND, dad), 220)) < 1, "la3 diatonique");
   // vraie note jouée (spectre normal) : inchangée
   for (const f of [261.63, 329.63, 392, 440]) assert.equal(c(f, f, FULL, uke), f);
-  // ukulélé à l'octave : un do5 joué reste un do5 ; chromatique : aucune correction
+  // ukulélé à l'octave : un do5 joué reste un do5
   const oct = T.PRESETS.find((p) => p.id === "uke-octave").strings;
   assert.equal(c(523.25, 523.25, FULL, oct), 523.25);
-  assert.equal(c(523.25, 261.63, NO_FUND, []), 523.25);
+  // chromatique : le témoin prouve que la note jouée est le do4, elle est ramenée ;
+  // une vraie note do5 (spectre complet) reste un do5
+  assert.ok(Math.abs(T.cents(c(523.25, 261.63, NO_FUND, []), 261.63)) < 1, "chromatique, fondamentale perdue");
+  assert.equal(c(523.25, 523.25, FULL, []), 523.25);
   // sans signal fourni : aucune correction (prudence)
   assert.equal(T.correctOctave(523.25, uke, 440, -1), 523.25);
 });
@@ -163,4 +166,53 @@ test("corde très désaccordée : jamais détournée vers une autre corde (cas o
     }
   });
   assert.deepEqual(bad, []);
+});
+
+test("micro qui ne rend presque que l'octave : corde retrouvée (audit Fable)", () => {
+  const uke = T.PRESETS.find((p) => p.id === "uke-high-g").strings;
+  const gtr = T.PRESETS.find((p) => p.id === "guitar").strings;
+  const read = (base, partials, s, lock) => { const b = tone(base, partials); const r = T.detectPitch(b, SR); return T.selectTarget(T.correctOctave(r.freq, s, 440, lock, b, SR), s, 440, lock); };
+  // troisième harmonique à 3 % seulement
+  let tg = read(261.63, [[2, 1], [3, 0.03]], uke, -1);
+  assert.equal(T.noteName(tg.midi).sci, "C4"); assert.ok(Math.abs(tg.cents) < 2);
+  // reste de fondamentale à 10 %, sans troisième harmonique
+  tg = read(329.63, [[1, 0.1], [2, 1], [4, 0.1]], uke, -1);
+  assert.equal(T.noteName(tg.midi).sci, "E4"); assert.ok(Math.abs(tg.cents) < 2);
+  // corde fixée, octave seule : la lecture revient à la corde visée, écart conservé
+  const f = 82.41 * Math.pow(2, -60 / 1200);
+  tg = read(f, [[2, 1]], gtr, 0);
+  assert.equal(T.noteName(tg.midi).sci, "E2"); assert.ok(Math.abs(tg.cents + 60) < 3, `écart ${tg.cents}`);
+  // mode automatique, octave seule : indiscernable d'une vraie note, lecture inchangée
+  const pure = tone(261.63, [[2, 1]]), rp = T.detectPitch(pure, SR);
+  assert.equal(T.correctOctave(rp.freq, uke, 440, -1, pure, SR), rp.freq);
+});
+
+test("corde voisine qui résonne : pas de changement de corde", () => {
+  // la guitare : la2 joué, le mi2 ouvert résonne (son partiel 2 tombe à 1,5 × la2)
+  const gtr = T.PRESETS.find((p) => p.id === "guitar").strings;
+  const b = tone(110, [[1, 0.6], [2, 1], [3, 0.5]]);
+  for (let i = 0; i < b.length; i++) b[i] += 0.01 * Math.sin(2 * Math.PI * 164.81 * i / SR);
+  const r = T.detectPitch(b, SR);
+  const tg = T.nearestTarget(T.correctOctave(r.freq, gtr, 440, -1, b, SR), gtr, 440);
+  assert.equal(T.noteName(tg.midi).sci, "A2");
+});
+
+test("corde juste dont la fondamentale manque, déjà bien lue : pas descendue d'une octave", () => {
+  // Le détecteur retrouve 440 Hz alors que le signal n'a rien à 440 Hz : le témoin se
+  // compare au partiel le plus fort, pas à cette fondamentale muette.
+  const uke = T.PRESETS.find((p) => p.id === "uke-high-g").strings;
+  const b = tone(440, [[2, 1], [3, 0.3], [4, 0.2], [5, 0.1]]);
+  const r = T.detectPitch(b, SR);
+  const tg = T.nearestTarget(T.correctOctave(r.freq, uke, 440, -1, b, SR), uke, 440);
+  assert.equal(T.noteName(tg.midi).sci, "A4");
+});
+
+test("corde juste pendant qu'une autre résonne : témoin renforcé exigé", () => {
+  // ré3 de guitare juste, le la2 ouvert vibre par sympathie (ses partiels 1 et 2)
+  const gtr = T.PRESETS.find((p) => p.id === "guitar").strings;
+  const b = tone(146.83, [[1, 1], [2, 0.6], [3, 0.4]]);
+  for (let i = 0; i < b.length; i++) b[i] += 0.01 * (Math.sin(2 * Math.PI * 110 * i / SR + 0.7) + Math.sin(2 * Math.PI * 220 * i / SR + 0.7));
+  const r = T.detectPitch(b, SR);
+  const tg = T.nearestTarget(T.correctOctave(r.freq, gtr, 440, -1, b, SR), gtr, 440);
+  assert.equal(T.noteName(tg.midi).sci, "D3");
 });
