@@ -1,0 +1,31 @@
+// Tests de lecture d'un accordage saisi à la main : node --test test/
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const T = require("../tuner-core.js");
+
+test("notation anglaise avec octave", () => {
+  assert.deepEqual(T.parseTuning("D3 A3 D4").strings, [50, 57, 62]);
+  assert.deepEqual(T.parseTuning("g4 c4 e4 a4").strings, [67, 60, 64, 69]);
+});
+
+test("notation française, accents facultatifs, séparateurs variés", () => {
+  assert.deepEqual(T.parseTuning("Ré3 La3 Ré4").strings, [50, 57, 62]);
+  assert.deepEqual(T.parseTuning("re3, sol3; si3  mi4").strings, [50, 55, 59, 64]);
+  assert.deepEqual(T.parseTuning("Do4 Fa4").strings, [60, 65]);
+});
+
+test("altérations dièse et bémol", () => {
+  assert.deepEqual(T.parseTuning("F#3 C♯4 Bb3 E♭4").strings, [54, 61, 58, 63]);
+  assert.deepEqual(T.parseTuning("Sib3 Fa#4").strings, [58, 66]);
+});
+
+test("erreurs explicites", () => {
+  assert.match(T.parseTuning("").error, /au moins une note/);
+  assert.match(T.parseTuning("D A D").error, /octave/);
+  assert.match(T.parseTuning("D3 H3").error, /H3/);
+  assert.match(T.parseTuning("C1").error, /hors plage/);
+  assert.match(T.parseTuning("C8").error, /hors plage/);
+  assert.match(T.parseTuning(Array(13).fill("A4").join(" ")).error, /12 cordes/);
+  assert.equal(T.parseTuning("D3 A3").error, undefined);
+});

@@ -50,6 +50,11 @@ label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
 .small{font-size:14px;color:var(--muted)}
 .err{background:var(--panel);border-left:4px solid var(--off);padding:10px 12px;border-radius:8px;margin-top:12px}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--wood);outline-offset:2px}
+.custom{margin-top:14px}
+.custom-row{display:flex;gap:8px}
+.custom-row input{flex:1}
+.apply{flex:none;border:0;border-radius:12px;background:var(--wood);color:var(--wood-ink);font:inherit;font-weight:700;padding:0 18px;min-height:46px;cursor:pointer}
+input[aria-invalid=true]{border-color:var(--off)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){#needle{transition:none}}
 @media(max-width:420px){.row{grid-template-columns:1fr}}
@@ -76,7 +81,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   <button class="start" id="start" type="button" aria-pressed="false">Démarrer le micro</button>
   <div id="error" role="alert"></div>
 
-  <h2 id="h-strings">Cordes, de la 4e à la 1re</h2>
+  <h2 id="h-strings">Cordes, dans l'ordre de jeu</h2>
   <div class="strings" id="strings" role="group" aria-labelledby="h-strings"></div>
   <p class="auto" id="auto">Détection automatique de la corde. Touche une corde pour la fixer et entendre sa note ; touche-la à nouveau pour revenir en automatique.</p>
 
@@ -85,6 +90,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <div><label for="preset">Instrument</label><select id="preset"></select></div>
     <div><label for="a4">Diapason, la en Hz</label><input id="a4" type="number" inputmode="numeric" min="415" max="466" step="1" value="440"></div>
   </div>
+  <form class="custom" id="custom" hidden>
+    <label for="custom-notes">Ton accordage, de la corde la plus grave (ou 4e) à la 1re</label>
+    <div class="custom-row">
+      <input id="custom-notes" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="D3 A3 D4" aria-describedby="custom-help">
+      <button type="submit" class="apply">Appliquer</button>
+    </div>
+    <p class="small" id="custom-help">Notes séparées par des espaces, avec l'octave : D3 A3 D4, Ré3 La3 Ré4, F#3 ou Sib3. Repère : le la du diapason est A4, le do du milieu du piano C4.</p>
+    <p class="err" id="custom-err" hidden></p>
+  </form>
   <p class="small">Mandoline : les deux cordes d'une paire sur la même note. Ukulélé sol aigu : la corde de sol est plus aiguë que le do. L'écoute ne sort pas de ton appareil.</p>
 </main>
 <script src="tuner-core.js"></script>
@@ -97,7 +111,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } }
   };
 
-  let preset = T.PRESETS.find((p) => p.id === store.get("preset", "")) || T.PRESETS[0];
+  const customText = store.get("custom", "D3 A3 D4");
+  const custom = { id: "custom", label: "Accordage personnalisé…", strings: T.parseTuning(customText).strings || [] };
+  const ALL = [...T.PRESETS, custom];
+  let preset = ALL.find((p) => p.id === store.get("preset", "")) || ALL[0];
   let a4 = Number(store.get("a4", 440)) || 440;
   let locked = -1;
   let ctx = null, analyser = null, stream = null, buf = null, raf = 0;
@@ -110,8 +127,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     return `<line class="tick" x1="${150 + r1 * Math.sin(a)}" y1="${150 - r1 * Math.cos(a)}" x2="${150 + r2 * Math.sin(a)}" y2="${150 - r2 * Math.cos(a)}"/>`;
   }).join("");
 
-  $("preset").innerHTML = T.PRESETS.map((p) => `<option value="${p.id}">${p.label}</option>`).join("");
+  $("preset").innerHTML = ALL.map((p) => `<option value="${p.id}">${p.label}</option>`).join("");
   $("preset").value = preset.id;
+  $("custom-notes").value = customText;
   $("a4").value = a4;
 
   function label(midi) { const n = T.noteName(midi); return { fr: n.fr, sci: n.sci }; }
@@ -121,8 +139,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     $("strings").innerHTML = n ? preset.strings.map((m, i) => {
       const l = label(m);
       return `<button type="button" class="peg" data-i="${i}" aria-pressed="${locked === i}"><b>${l.fr}</b><span>${l.sci} · corde ${n - i}</span></button>`;
-    }).join("") : `<p class="small">Mode chromatique : toutes les notes sont reconnues.</p>`;
+    }).join("") : `<p class="small">${preset.id === "custom" ? "Saisis ton accordage ci-dessous, dans les réglages." : "Mode chromatique : toutes les notes sont reconnues."}</p>`;
     $("auto").hidden = !n;
+    $("custom").hidden = preset.id !== "custom";
   }
 
   function playTone(midi) {
@@ -225,10 +244,33 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     document.querySelector(`.peg[data-i="${i}"]`)?.focus();
   });
   $("preset").addEventListener("change", (e) => {
-    preset = T.PRESETS.find((p) => p.id === e.target.value) || T.PRESETS[0];
+    preset = ALL.find((p) => p.id === e.target.value) || ALL[0];
     locked = -1; history = [];
     store.set("preset", preset.id);
     renderStrings();
+    if (preset.id === "custom") $("custom-notes").focus();
+  });
+  $("custom").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("custom-notes").value;
+    const r = T.parseTuning(text);
+    const err = $("custom-err");
+    if (r.error) {
+      err.textContent = r.error;
+      err.hidden = false;
+      $("custom-notes").setAttribute("aria-invalid", "true");
+      $("custom-notes").setAttribute("aria-describedby", "custom-err custom-help");
+      $("custom-notes").focus();
+      return;
+    }
+    err.hidden = true;
+    $("custom-notes").removeAttribute("aria-invalid");
+    $("custom-notes").setAttribute("aria-describedby", "custom-help");
+    custom.strings = r.strings;
+    locked = -1; history = [];
+    store.set("custom", text.trim());
+    renderStrings();
+    $("live").textContent = `Accordage appliqué : ${r.strings.map((m) => T.noteName(m).fr).join(", ")}`;
   });
   $("a4").addEventListener("change", (e) => {
     const v = Math.round(Number(e.target.value));

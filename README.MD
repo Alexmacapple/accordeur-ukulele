@@ -14,6 +14,7 @@ De la 4e corde à la 1re, dans l'ordre de jeu :
 - Mandoline ou violon, en quintes : G3 D4 A4 E5
 - Diatonique 3 cordes : D3 A3 D4, ou A3 D4 A4
 - Chromatique : toutes les notes
+- Accordage personnalisé : saisir ses notes avec l'octave, en notation anglaise ou française (`D3 A3 D4`, `Ré3 La3 Ré4`, `F#3`, `Sib3`), de 1 à 12 cordes, de C2 à E6 ; mémorisé sur l'appareil
 
 Diapason réglable de 415 à 466 Hz (440 par défaut). Toucher une corde la fixe comme cible et joue sa note de référence.
 

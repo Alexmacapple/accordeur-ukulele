@@ -117,7 +117,32 @@
     return best;
   }
 
-  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget };
+  // Lecture d'un accordage saisi : « D3 A3 D4 », « Ré3 La3 Ré4 », « F#3 Sib3 »…
+  // Renvoie { strings: [midi…] } ou { error: "message" }.
+  const PC = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11, c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+  const MIDI_MIN = 36; // C2, 65 Hz
+  const MIDI_MAX = 88; // E6, 1319 Hz
+  const MAX_STRINGS = 12;
+
+  function parseTuning(text) {
+    const plain = String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const tokens = plain.split(/[\s,;]+/).filter(Boolean);
+    if (!tokens.length) return { error: "Saisis au moins une note, par exemple D3 A3 D4." };
+    if (tokens.length > MAX_STRINGS) return { error: "12 cordes au maximum." };
+    const strings = [];
+    for (const tok of tokens) {
+      const m = /^(do|re|mi|fa|sol|la|si|[a-g])(#|♯|b|♭)?(\d)?$/.exec(tok);
+      if (!m) return { error: `Note non reconnue : ${tok.toUpperCase()}. Exemples : D3, F#4, Sol3, Sib3.` };
+      if (m[3] === undefined) return { error: `Ajoute l'octave à ${tok.toUpperCase()}, par exemple ${tok.toUpperCase()}3 ou ${tok.toUpperCase()}4.` };
+      const acc = m[2] === "#" || m[2] === "♯" ? 1 : m[2] ? -1 : 0;
+      const midi = (Number(m[3]) + 1) * 12 + PC[m[1]] + acc;
+      if (midi < MIDI_MIN || midi > MIDI_MAX) return { error: `${tok.toUpperCase()} est hors plage : de C2 à E6.` };
+      strings.push(midi);
+    }
+    return { strings: strings };
+  }
+
+  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, parseTuning };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TunerCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
