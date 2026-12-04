@@ -132,15 +132,35 @@
     return nearestTarget(freq, strings, a4);
   }
 
+  // Amplitude d'une fréquence dans le signal (Goertzel, fenêtre de Hann).
+  function amplitudeAt(buf, sampleRate, f) {
+    const n = buf.length, w = 2 * Math.PI * f / sampleRate, c = 2 * Math.cos(w);
+    let s1 = 0, s2 = 0;
+    for (let i = 0; i < n; i++) {
+      const s0 = buf[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1))) + c * s1 - s2;
+      s2 = s1; s1 = s0;
+    }
+    return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)) / n;
+  }
+
   // Petit micro qui perd les graves (téléphone) : la fondamentale disparaît et l'on
-  // entend l'octave ou la douzième. Si la note lue ne tombe sur aucune corde visée
-  // mais que sa moitié ou son tiers tombe juste, on retient la corde.
-  function correctOctave(freq, strings, a4, lockedIndex) {
-    if (!strings.length) return freq;
+  // entend l'octave (k = 2) ou la douzième (k = 3). On ne retient la corde du dessous
+  // que si le signal contient aussi un autre partiel de cette corde, absent d'une vraie
+  // note : 1,5 × f pour l'octave, 2/3 × f pour la douzième. Une corde simplement très
+  // désaccordée n'a pas ce partiel et garde sa propre lecture.
+  const PARTIAL_RATIO = 0.06;
+  function correctOctave(freq, strings, a4, lockedIndex, buf, sampleRate) {
+    if (!strings.length || !buf || !sampleRate) return freq;
     const targets = lockedIndex >= 0 && lockedIndex < strings.length ? [strings[lockedIndex]] : strings;
     const dist = (f) => Math.min(...targets.map((m) => Math.abs(cents(f, midiToFreq(m, a4)))));
     if (dist(freq) <= 100) return freq;
-    for (const k of [2, 3]) if (dist(freq / k) <= 50) return freq / k;
+    const heard = amplitudeAt(buf, sampleRate, freq);
+    if (!(heard > 0)) return freq;
+    for (const k of [2, 3]) {
+      if (dist(freq / k) > 50) continue;
+      const witness = k === 2 ? freq * 1.5 : freq * 2 / 3;
+      if (amplitudeAt(buf, sampleRate, witness) >= PARTIAL_RATIO * heard) return freq / k;
+    }
     return freq;
   }
 

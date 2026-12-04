@@ -109,24 +109,58 @@ test("corde faible qui s'éteint : encore reconnue à 0,6 s (seuil de volume pas
   assert.ok(Math.abs(T.cents(r.freq, f)) < 2);
 });
 
+// Signal synthétique : partiels { multiple de la fréquence de base: amplitude }.
+function tone(base, partials) {
+  const b = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let v = 0;
+    for (const [h, a] of partials) v += a * Math.sin(2 * Math.PI * base * h * i / SR + h);
+    b[i] = 0.1 * v;
+  }
+  return b;
+}
+const FULL = [[1, 0.6], [2, 1], [3, 0.5], [4, 0.3]];          // corde normale
+const NO_FUND = [[2, 1], [3, 0.15], [4, 0.1]];                 // fondamentale perdue (micro de téléphone)
+const NO_FUND_12 = [[3, 1], [2, 0.12], [4, 0.1]];              // douzième dominante
+
 test("octave entendue au lieu de la corde : ramenée à la corde (micro qui perd les graves)", () => {
   const uke = T.PRESETS.find((p) => p.id === "uke-high-g").strings;
-  const c = (f, s, lock) => T.correctOctave(f, s, 440, lock ?? -1);
-  // do et mi lus une octave trop haut, et à la douzième
-  assert.ok(Math.abs(T.cents(c(523.25, uke), 261.63)) < 1, "do à l'octave");
-  assert.ok(Math.abs(T.cents(c(659.26, uke), 329.63)) < 1, "mi à l'octave");
-  assert.ok(Math.abs(T.cents(c(988.88, uke), 329.63)) < 1, "mi à la douzième");
-  assert.ok(Math.abs(T.cents(c(784.88, uke), 392.44)) < 1, "784 Hz ambigu : octave du sol retenue avant douzième du do");
-  // notes réellement jouées : inchangées
-  for (const f of [261.63, 329.63, 392, 440, 440 * Math.pow(2, -40 / 1200)]) assert.equal(c(f, uke), f);
-  // ukulélé à l'octave : un do5 joué reste un do5
-  const oct = T.PRESETS.find((p) => p.id === "uke-octave").strings;
-  assert.equal(c(523.25, oct), 523.25);
-  // chromatique : aucune correction
-  assert.equal(c(523.25, []), 523.25);
+  // f = note entendue (2 × ou 3 × la corde), le signal garde les autres partiels de la corde
+  const c = (heard, base, partials, s, lock) => T.correctOctave(heard, s, 440, lock ?? -1, tone(base, partials), SR);
+  assert.ok(Math.abs(T.cents(c(523.25, 261.63, NO_FUND, uke), 261.63)) < 1, "do à l'octave");
+  assert.ok(Math.abs(T.cents(c(659.26, 329.63, NO_FUND, uke), 329.63)) < 1, "mi à l'octave");
+  assert.ok(Math.abs(T.cents(c(988.88, 329.63, NO_FUND_12, uke), 329.63)) < 1, "mi à la douzième");
   // corde fixée sur le do : l'octave est ramenée au do
-  assert.ok(Math.abs(T.cents(c(523.25, uke, 1), 261.63)) < 1);
+  assert.ok(Math.abs(T.cents(c(523.25, 261.63, NO_FUND, uke, 1), 261.63)) < 1, "corde fixée");
   // diatonique ré la ré : la3 lu à l'octave revient au la3
   const dad = T.PRESETS.find((p) => p.id === "diato-dad").strings;
-  assert.ok(Math.abs(T.cents(c(440, dad), 220)) < 1);
+  assert.ok(Math.abs(T.cents(c(440, 220, NO_FUND, dad), 220)) < 1, "la3 diatonique");
+  // vraie note jouée (spectre normal) : inchangée
+  for (const f of [261.63, 329.63, 392, 440]) assert.equal(c(f, f, FULL, uke), f);
+  // ukulélé à l'octave : un do5 joué reste un do5 ; chromatique : aucune correction
+  const oct = T.PRESETS.find((p) => p.id === "uke-octave").strings;
+  assert.equal(c(523.25, 523.25, FULL, oct), 523.25);
+  assert.equal(c(523.25, 261.63, NO_FUND, []), 523.25);
+  // sans signal fourni : aucune correction (prudence)
+  assert.equal(T.correctOctave(523.25, uke, 440, -1), 523.25);
+});
+
+test("corde très désaccordée : jamais détournée vers une autre corde (cas ordinaire)", () => {
+  // Retour ShipGuard logic-001 : ré3 de guitare +155 cents lu « Mi −45, tends » au lieu de « Ré +155, détends ».
+  const gtr = T.PRESETS.find((p) => p.id === "guitar").strings;
+  const f = 146.83 * Math.pow(2, 155 / 1200);
+  const g = T.correctOctave(f, gtr, 440, -1, tone(f, FULL), SR);
+  const tg = T.nearestTarget(g, gtr, 440);
+  assert.equal(T.noteName(tg.midi).sci, "D3");
+  assert.ok(tg.cents > 150, "trop haut, donc « détends »");
+  // Balayage : toutes les cordes de tous les préréglages, désaccord de ±100 à ±300 cents
+  const bad = [];
+  for (const p of T.PRESETS) p.strings.forEach((m) => {
+    for (let d = -300; d <= 300; d += 25) {
+      if (Math.abs(d) < 100) continue;
+      const fr = T.midiToFreq(m, 440) * Math.pow(2, d / 1200);
+      if (T.correctOctave(fr, p.strings, 440, -1, tone(fr, FULL), SR) !== fr) bad.push(`${p.id} ${T.noteName(m).sci} ${d}`);
+    }
+  });
+  assert.deepEqual(bad, []);
 });

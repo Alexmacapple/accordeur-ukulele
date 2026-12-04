@@ -169,3 +169,25 @@ test("diagnostic : la piste micro active est exposée, et plus après l'arrêt",
   s.stop();
   assert.equal(s.track, null);
 });
+
+test("refus tardif d'un démarrage annulé : la session suivante continue (ShipGuard r1-z01-001)", async () => {
+  const env = fakeEnv();
+  const pend = [];
+  const s = createMicSession({
+    getUserMedia: () => new Promise((res, rej) => pend.push({ res, rej })), createContext: env.createContext,
+    requestFrame: env.requestFrame, cancelFrame: env.cancelFrame, onFrame() {}
+  });
+  const pA = s.start();
+  s.stop();
+  const pB = s.start();
+  const tB = { readyState: "live", stop() { this.readyState = "ended"; } };
+  pend[1].res({ getTracks: () => [tB] });
+  assert.equal((await pB).status, "started");
+  pend[0].rej(Object.assign(new Error("refus"), { name: "NotAllowedError" }));
+  assert.equal((await pA).status, "cancelled", "l'échec d'un démarrage annulé n'est pas une erreur à afficher");
+  assert.equal(s.state, "running");
+  assert.equal(tB.readyState, "live", "la piste de la session en cours reste ouverte");
+  assert.equal(env.frames.size, 1, "la boucle d'analyse continue");
+  s.stop();
+  assert.equal(tB.readyState, "ended");
+});

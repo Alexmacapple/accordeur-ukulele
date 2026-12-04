@@ -55,8 +55,11 @@
         return { status: "started" };
       } catch (e) {
         if (s && !stream) s.getTracks().forEach((t) => t.stop());
+        // Démarrage annulé par un arrêt : ses ressources sont déjà libérées, et
+        // celles d'une session lancée depuis ne lui appartiennent pas.
+        if (mine !== generation) return { status: "cancelled" };
         release();
-        if (mine === generation) state = "idle";
+        state = "idle";
         const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
         return { status: "error", kind: denied ? "denied" : "failed", name: (e && e.name) || "Error", error: e };
       }
