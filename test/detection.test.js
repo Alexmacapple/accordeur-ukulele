@@ -216,3 +216,11 @@ test("corde juste pendant qu'une autre résonne : témoin renforcé exigé", () 
   const tg = T.nearestTarget(T.correctOctave(r.freq, gtr, 440, -1, b, SR), gtr, 440);
   assert.equal(T.noteName(tg.midi).sci, "D3");
 });
+
+test("verdict : trop bas → tends, trop haut → détends, ±5 cents → juste (audit Fable)", () => {
+  assert.deepEqual(T.tuningVerdict(-20), { ok: false, text: "Trop bas : tends la corde" });
+  assert.deepEqual(T.tuningVerdict(20), { ok: false, text: "Trop haut : détends la corde" });
+  assert.deepEqual(T.tuningVerdict(5), { ok: true, text: "Juste" });
+  assert.deepEqual(T.tuningVerdict(-5), { ok: true, text: "Juste" });
+  assert.equal(T.tuningVerdict(5.1).ok, false);
+});

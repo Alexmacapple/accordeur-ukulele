@@ -248,8 +248,8 @@ input[aria-invalid=true]{border-color:var(--off)}
     $("freq").textContent = `${freq.toFixed(1)} Hz`;
     $("cents").textContent = T.formatCents(tg.cents);
     $("target").textContent = `cible ${T.midiToFreq(tg.midi, a4).toFixed(1)} Hz`;
-    const ok = Math.abs(tg.cents) <= 5;
-    $("verdict").textContent = ok ? "Juste" : tg.cents < 0 ? "Trop bas : tends la corde" : "Trop haut : détends la corde";
+    const v = T.tuningVerdict(tg.cents), ok = v.ok;
+    $("verdict").textContent = v.text;
     $("verdict").className = "verdict " + (ok ? "ok" : "off");
     document.querySelectorAll(".peg").forEach((b) => {
       const on = Number(b.dataset.i) === tg.index;

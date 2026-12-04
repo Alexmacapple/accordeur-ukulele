@@ -172,13 +172,18 @@
     const ratio = near(freq) <= 50 ? STRONG_RATIO : PARTIAL_RATIO;
     for (const [k, ws] of WITNESSES) {
       if (freq / k < 38) continue;
-      if (strings.length && near(freq / k) > 300) continue;
       for (const w of ws) {
         if (Math.abs(w - 1) * freq < minSep || Math.abs(w - 2) * freq < minSep) continue;
         if (amplitudeAt(buf, sampleRate, freq * w) >= ratio * heard) return freq / k;
       }
     }
     return freq;
+  }
+
+  // Ce que l'on dit au musicien : juste à ±5 cents, sinon dans quel sens tourner.
+  function tuningVerdict(c) {
+    if (Math.abs(c) <= 5) return { ok: true, text: "Juste" };
+    return { ok: false, text: c < 0 ? "Trop bas : tends la corde" : "Trop haut : détends la corde" };
   }
 
   // Écart arrondi, sans « -0 » : « 0 cent », « +8 cents », « −12 cents ».
@@ -237,7 +242,7 @@
     return { strings: strings };
   }
 
-  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, selectTarget, correctOctave, formatCents, parseTuning, newSmoother, smoothPitch };
+  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, selectTarget, correctOctave, tuningVerdict, formatCents, parseTuning, newSmoother, smoothPitch };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TunerCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

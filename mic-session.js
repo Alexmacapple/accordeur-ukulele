@@ -5,7 +5,8 @@
   "use strict";
 
   // deps : getUserMedia(constraints) → Promise<stream>, createContext() → AudioContext,
-  // requestFrame(cb) → id, cancelFrame(id), onFrame(analyser, ctx) appelé à chaque image.
+  // requestFrame(cb) → id, cancelFrame(id), onFrame(analyser, ctx) appelé à chaque image,
+  // resumeTimeoutMs : attente maximale de la reprise du son (4 s par défaut).
   function createMicSession(deps) {
     let state = "idle"; // idle | starting | running
     let generation = 0; // change à chaque arrêt : invalide un démarrage en cours
@@ -40,12 +41,22 @@
         const resumed = Promise.resolve(ctx.resume()).catch(() => {});
         const asked = deps.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
         s = await asked;
-        await resumed;
         if (mine !== generation) { // arrêté pendant la demande
           s.getTracks().forEach((t) => t.stop());
           return { status: "cancelled" };
         }
-        stream = s;
+        stream = s; // un arrêt pendant l'attente du son referme aussitôt le micro
+        // Session audio interrompue (appel, autre app) : la reprise peut ne
+        // jamais répondre, ou laisser le son coupé. On n'attend pas sans fin.
+        let timer = 0;
+        await Promise.race([resumed, new Promise((r) => { timer = setTimeout(r, deps.resumeTimeoutMs ?? 4000); })]);
+        clearTimeout(timer);
+        if (mine !== generation) return { status: "cancelled" };
+        if (ctx.state !== "running") {
+          const e = new Error("le son ne démarre pas");
+          e.name = "AudioNotRunning";
+          throw e;
+        }
         analyser = ctx.createAnalyser();
         analyser.fftSize = 4096;
         source = ctx.createMediaStreamSource(stream);

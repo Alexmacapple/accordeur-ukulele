@@ -15,7 +15,12 @@ function fakeEnv(opts) {
   const ctx = {
     sampleRate: 48000,
     state: "suspended",
-    resume() { this.state = "running"; return Promise.resolve(); },
+    resume() {
+      if (o.resumeHang) return new Promise(() => {}); // session audio interrompue : aucune réponse
+      if (o.resumeReject) return Promise.reject(new Error("reprise refusée"));
+      this.state = "running";
+      return Promise.resolve();
+    },
     suspend() { this.state = "suspended"; return Promise.resolve(); },
     createAnalyser() {
       if (o.analyserThrows) throw new Error("analyseur indisponible");
@@ -31,7 +36,9 @@ function fakeEnv(opts) {
   };
   const env = {
     tracks, nodes, frames, ctx,
-    getUserMedia() {
+    constraints: [],
+    getUserMedia(c) {
+      env.constraints.push(c);
       return new Promise((resolve, reject) => setTimeout(() => {
         if (o.deny) { const e = new Error("refus"); e.name = "NotAllowedError"; reject(e); return; }
         const t = { readyState: "live", stop() { this.readyState = "ended"; } };
@@ -47,11 +54,11 @@ function fakeEnv(opts) {
   return env;
 }
 
-function session(env) {
-  return createMicSession({
+function session(env, extra) {
+  return createMicSession(Object.assign({
     getUserMedia: env.getUserMedia, createContext: env.createContext,
     requestFrame: env.requestFrame, cancelFrame: env.cancelFrame, onFrame() {}
-  });
+  }, extra));
 }
 
 test("démarrage normal puis arrêt : plus aucune piste, ni boucle, ni nœud connecté", async () => {
@@ -190,4 +197,51 @@ test("refus tardif d'un démarrage annulé : la session suivante continue (ShipG
   assert.equal(env.frames.size, 1, "la boucle d'analyse continue");
   s.stop();
   assert.equal(tB.readyState, "ended");
+});
+
+test("micro brut : ni annulation d'écho, ni réduction de bruit, ni gain automatique (audit Fable)", async () => {
+  const env = fakeEnv();
+  const s = session(env);
+  await s.start();
+  const a = env.constraints[0].audio;
+  assert.equal(a.echoCancellation, false);
+  assert.equal(a.noiseSuppression, false);
+  assert.equal(a.autoGainControl, false);
+  s.stop();
+});
+
+test("le son ne démarre jamais : erreur après le délai, micro refermé, prêt à réessayer (audit Fable)", async () => {
+  const env = fakeEnv({ resumeHang: true });
+  const s = session(env, { resumeTimeoutMs: 60 });
+  const r = await s.start();
+  assert.equal(r.status, "error");
+  assert.equal(r.kind, "failed");
+  assert.equal(s.state, "idle");
+  assert.equal(env.live(), 0, "micro refermé");
+  assert.equal(env.frames.size, 0);
+});
+
+test("le son ne démarre jamais et on arrête : le micro se referme tout de suite (audit Fable)", async () => {
+  const env = fakeEnv({ resumeHang: true });
+  const s = session(env, { resumeTimeoutMs: 5000 });
+  const p = s.start();
+  await new Promise((r) => setTimeout(r, 40)); // micro accordé, son toujours en attente
+  assert.equal(env.live(), 1);
+  s.stop();
+  assert.equal(env.live(), 0, "voyant du micro éteint dès l'arrêt");
+  assert.equal(s.state, "idle");
+  s.stop(); // rien ne reste en attente qui rouvrirait quoi que ce soit
+  const t0 = Date.now();
+  assert.equal((await Promise.race([p, new Promise((r) => setTimeout(() => r({ status: "en attente" }), 100))])).status !== "started", true);
+  assert.ok(Date.now() - t0 < 5000);
+});
+
+test("reprise du son refusée : pas d'écoute muette, erreur affichée (audit Fable)", async () => {
+  const env = fakeEnv({ resumeReject: true });
+  const s = session(env);
+  const r = await s.start();
+  assert.equal(r.status, "error");
+  assert.equal(r.kind, "failed");
+  assert.equal(env.live(), 0);
+  assert.equal(s.state, "idle");
 });
