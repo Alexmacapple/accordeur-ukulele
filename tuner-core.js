@@ -11,6 +11,7 @@
   const PRESETS = [
     { id: "uke-high-g", label: "Ukulélé standard (sol aigu)", strings: [67, 60, 64, 69] },
     { id: "uke-d-hawaii", label: "Ukulélé hawaïen en ré, réentrant (= standard capo 2)", strings: [69, 62, 66, 71] },
+    { id: "uke-octave", label: "Ukulélé à l'octave, réentrant (sol aigu)", strings: [79, 72, 76, 81] },
     { id: "uke-low-g", label: "Ukulélé low G (sol grave)", strings: [55, 60, 64, 69] },
     { id: "baritone", label: "Ukulélé baryton", strings: [50, 55, 59, 64] },
     { id: "guitar", label: "Guitare standard", strings: [40, 45, 50, 55, 59, 64] },

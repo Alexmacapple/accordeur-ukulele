@@ -51,3 +51,11 @@ test("préréglage basse 4 cordes : E1 A1 D2 G2, saisie personnalisée jusqu'à 
   assert.equal(T.parseTuning("E1").error, undefined);
   assert.match(T.parseTuning("D1").error, /hors plage/);
 });
+
+test("préréglage ukulélé à l'octave réentrant : G5 C5 E5 A5, le standard une octave plus haut", () => {
+  const p = T.PRESETS.find((x) => x.id === "uke-octave");
+  assert.ok(p, "préréglage absent");
+  assert.deepEqual(p.strings, T.parseTuning("G5 C5 E5 A5").strings);
+  const standard = T.PRESETS.find((x) => x.id === "uke-high-g").strings;
+  assert.deepEqual(p.strings, standard.map((m) => m + 12));
+});
