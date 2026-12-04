@@ -1,0 +1,72 @@
+// Tests de détection sur signaux synthétiques connus : node --test test/
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const T = require("../tuner-core.js");
+
+const SR = 48000;
+const N = 4096;
+
+// Son de corde pincée approché : fondamentale + harmoniques décroissants + bruit léger.
+function pluck(freq, opts) {
+  const o = opts || {};
+  const amps = o.amps || [1, 0.6, 0.4, 0.25, 0.15, 0.1];
+  const noise = o.noise || 0.01;
+  const buf = new Float32Array(N);
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
+  for (let i = 0; i < N; i++) {
+    let s = 0;
+    amps.forEach((a, h) => { s += a * Math.sin(2 * Math.PI * freq * (h + 1) * i / SR + h); });
+    buf[i] = 0.3 * s + noise * rnd();
+  }
+  return buf;
+}
+
+test("chaque corde de chaque préréglage est reconnue à moins d'un cent", () => {
+  for (const p of T.PRESETS) {
+    p.strings.forEach((midi, idx) => {
+      for (const detune of [-25, -7, 0, 7, 25]) {
+        const f = T.midiToFreq(midi, 440) * Math.pow(2, detune / 1200);
+        const r = T.detectPitch(pluck(f), SR);
+        assert.ok(r, `${p.id} corde ${idx} ${detune} cents : rien détecté`);
+        const err = T.cents(r.freq, f);
+        assert.ok(Math.abs(err) < 1, `${p.id} corde ${idx} ${detune} : erreur ${err.toFixed(2)} cents`);
+        const t = T.nearestTarget(r.freq, p.strings, 440);
+        assert.equal(t.index, idx, `${p.id} : mauvaise corde visée`);
+        assert.ok(Math.abs(t.cents - detune) < 1, `${p.id} : écart affiché ${t.cents.toFixed(2)} au lieu de ${detune}`);
+      }
+    });
+  }
+});
+
+test("fondamentale plus faible que l'harmonique 2 : pas d'erreur d'octave", () => {
+  const f = T.midiToFreq(50, 440); // ré grave du baryton
+  const r = T.detectPitch(pluck(f, { amps: [0.3, 1, 0.5, 0.3] }), SR);
+  assert.ok(r);
+  assert.ok(Math.abs(T.cents(r.freq, f)) < 1, `détecté ${r.freq.toFixed(2)} Hz au lieu de ${f.toFixed(2)}`);
+});
+
+test("diapason modifié : la 442 Hz décale la cible", () => {
+  const f = T.midiToFreq(69, 442);
+  const r = T.detectPitch(pluck(f), SR);
+  const t = T.nearestTarget(r.freq, [69], 442);
+  assert.ok(Math.abs(t.cents) < 1);
+  assert.ok(Math.abs(T.nearestTarget(r.freq, [69], 440).cents - 7.85) < 1);
+});
+
+test("silence et bruit blanc ne donnent aucune note", () => {
+  assert.equal(T.detectPitch(new Float32Array(N), SR), null);
+  const noise = new Float32Array(N);
+  let seed = 7;
+  for (let i = 0; i < N; i++) noise[i] = (((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1) * 0.3;
+  assert.equal(T.detectPitch(noise, SR), null);
+});
+
+test("mode chromatique : note la plus proche et nom français", () => {
+  const f = T.midiToFreq(61, 440) * Math.pow(2, 12 / 1200);
+  const t = T.nearestTarget(T.detectPitch(pluck(f), SR).freq, [], 440);
+  assert.equal(t.midi, 61);
+  assert.equal(T.noteName(t.midi).fr, "Do♯");
+  assert.equal(T.noteName(50).sci, "D3");
+});

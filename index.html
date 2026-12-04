@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7a3f1d">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='12' fill='%237a3f1d'/%3E%3Ccircle cx='16' cy='18' r='4' fill='%23fff7ef'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-title" content="Accordeur">
+<title>Accordeur ukulélé</title>
+<style>
+/* VOICE : atelier de luthier, calme et précis.
+   IDEA : la tête de manche d'un ukulélé, une cheville par corde.
+   PICTURE : un grand cadran à aiguille, la note au centre.
+   COLOUR and TYPE : bois de koa, touche sombre, vert juste, rouge faux ; police système.
+   LAYOUT : une colonne, cadran en haut, cordes dessous, réglages en bas. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#15100c);--ink:light-dark(#1e1713,#f4ece4);--muted:light-dark(#6b5d52,#b9a999);
+  --wood:light-dark(#7a3f1d,#a8602f);--wood-ink:#fff7ef;--panel:light-dark(#f7efe8,#221913);
+  --ok:light-dark(#16824a,#3fc77d);--off:light-dark(#c2362e,#ff6b5f);--line:light-dark(#e3d6cb,#3a2c22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{background:var(--wood);color:var(--wood-ink);padding:14px max(5vw,16px)}
+header h1{margin:0;font-size:20px;font-weight:700}
+main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px) 40px}
+.dial{position:relative;background:var(--panel);border-radius:20px;padding:12px 12px 18px;text-align:center}
+.dial svg{width:100%;height:auto;display:block}
+.note{font-size:clamp(52px,16vw,84px);font-weight:800;line-height:1;margin-top:-8px}
+.note small{font-size:.38em;font-weight:600;color:var(--muted);margin-left:6px}
+.read{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:6px}
+.verdict{font-size:20px;font-weight:700;min-height:30px;margin-top:4px}
+.verdict.ok{color:var(--ok)}.verdict.off{color:var(--off)}
+#needle{transition:transform .12s linear;transform-origin:150px 150px}
+.zone{fill:var(--ok);opacity:.22}
+.tick{stroke:var(--muted);stroke-width:2}
+.start{display:block;width:100%;margin:14px 0 0;padding:14px;border:0;border-radius:14px;background:var(--wood);color:var(--wood-ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer;min-height:52px}
+.start[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+h2{font-size:15px;font-weight:700;margin:24px 0 8px;color:var(--muted)}
+.strings{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px}
+.peg{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:8px 4px;font:inherit;cursor:pointer;min-height:64px}
+.peg b{display:block;font-size:20px}.peg span{font-size:13px;color:var(--muted)}
+.peg[aria-pressed=true]{border-color:var(--wood);background:var(--panel)}
+.peg.hit{border-color:var(--ok)}
+.auto{margin-top:8px;font-size:14px;color:var(--muted)}
+select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px;min-height:46px;width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+.small{font-size:14px;color:var(--muted)}
+.err{background:var(--panel);border-left:4px solid var(--off);padding:10px 12px;border-radius:8px;margin-top:12px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--wood);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){#needle{transition:none}}
+@media(max-width:420px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Accordeur ukulélé, baryton et mandoline</h1></header>
+<main>
+  <section class="dial" aria-label="Cadran d'accordage">
+    <svg viewBox="0 0 300 170" aria-hidden="true">
+      <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="14" stroke-linecap="round"/>
+      <path class="zone" d="M150 150 L139.5 30.5 A120 120 0 0 1 160.5 30.5 Z"/>
+      <g id="ticks"></g>
+      <text x="26" y="168" font-size="12" fill="var(--muted)">−50</text>
+      <text x="252" y="168" font-size="12" fill="var(--muted)">+50</text>
+      <g id="needle"><line x1="150" y1="150" x2="150" y2="40" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><circle cx="150" cy="150" r="9" fill="var(--wood)"/></g>
+    </svg>
+    <div class="note" id="note">–</div>
+    <div class="verdict" id="verdict">Appuie sur « Démarrer » et pince une corde</div>
+    <div class="read"><span id="freq">— Hz</span><span id="cents">— cents</span><span id="target">cible —</span></div>
+    <p class="sr" id="live" aria-live="polite"></p>
+  </section>
+
+  <button class="start" id="start" type="button" aria-pressed="false">Démarrer le micro</button>
+  <div id="error" role="alert"></div>
+
+  <h2 id="h-strings">Cordes, de la 4e à la 1re</h2>
+  <div class="strings" id="strings" role="group" aria-labelledby="h-strings"></div>
+  <p class="auto" id="auto">Détection automatique de la corde. Touche une corde pour la fixer et entendre sa note ; touche-la à nouveau pour revenir en automatique.</p>
+
+  <h2>Réglages</h2>
+  <div class="row">
+    <div><label for="preset">Instrument</label><select id="preset"></select></div>
+    <div><label for="a4">Diapason, la en Hz</label><input id="a4" type="number" inputmode="numeric" min="415" max="466" step="1" value="440"></div>
+  </div>
+  <p class="small">Mandoline : les deux cordes d'une paire sur la même note. Ukulélé sol aigu : la corde de sol est plus aiguë que le do. L'écoute ne sort pas de ton appareil.</p>
+</main>
+<script src="tuner-core.js"></script>
+<script>
+{
+  const T = window.TunerCore;
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } }
+  };
+
+  let preset = T.PRESETS.find((p) => p.id === store.get("preset", "")) || T.PRESETS[0];
+  let a4 = Number(store.get("a4", 440)) || 440;
+  let locked = -1;
+  let ctx = null, analyser = null, stream = null, buf = null, raf = 0;
+  let history = [], lastHeard = 0, lastSpoken = "";
+
+  // Graduations du cadran : tous les 10 cents.
+  $("ticks").innerHTML = Array.from({ length: 11 }, (_, i) => {
+    const a = (-50 + i * 10) * 0.9 * Math.PI / 180;
+    const r1 = i === 5 ? 100 : 108, r2 = 128;
+    return `<line class="tick" x1="${150 + r1 * Math.sin(a)}" y1="${150 - r1 * Math.cos(a)}" x2="${150 + r2 * Math.sin(a)}" y2="${150 - r2 * Math.cos(a)}"/>`;
+  }).join("");
+
+  $("preset").innerHTML = T.PRESETS.map((p) => `<option value="${p.id}">${p.label}</option>`).join("");
+  $("preset").value = preset.id;
+  $("a4").value = a4;
+
+  function label(midi) { const n = T.noteName(midi); return { fr: n.fr, sci: n.sci }; }
+
+  function renderStrings() {
+    const n = preset.strings.length;
+    $("strings").innerHTML = n ? preset.strings.map((m, i) => {
+      const l = label(m);
+      return `<button type="button" class="peg" data-i="${i}" aria-pressed="${locked === i}"><b>${l.fr}</b><span>${l.sci} · corde ${n - i}</span></button>`;
+    }).join("") : `<p class="small">Mode chromatique : toutes les notes sont reconnues.</p>`;
+    $("auto").hidden = !n;
+  }
+
+  function playTone(midi) {
+    try {
+      const ac = ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
+      ac.resume();
+      const t = ac.currentTime, f = T.midiToFreq(midi, a4);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+      g.connect(ac.destination);
+      [[1, 1], [2, 0.35], [3, 0.15]].forEach(([h, a]) => {
+        const o = ac.createOscillator(), og = ac.createGain();
+        o.frequency.value = f * h; og.gain.value = a;
+        o.connect(og).connect(g); o.start(t); o.stop(t + 2.3);
+      });
+    } catch (e) { /* son de référence indisponible */ }
+  }
+
+  function show(freq) {
+    const strings = locked >= 0 ? [preset.strings[locked]] : preset.strings;
+    const tg = T.nearestTarget(freq, strings, a4);
+    const idx = locked >= 0 ? locked : tg.index;
+    const c = Math.max(-50, Math.min(50, tg.cents));
+    const l = label(tg.midi);
+    $("needle").style.transform = `rotate(${c * 0.9}deg)`;
+    $("note").innerHTML = `${l.fr}<small>${l.sci}</small>`;
+    $("freq").textContent = `${freq.toFixed(1)} Hz`;
+    $("cents").textContent = `${tg.cents > 0 ? "+" : ""}${tg.cents.toFixed(0)} cents`;
+    $("target").textContent = `cible ${T.midiToFreq(tg.midi, a4).toFixed(1)} Hz`;
+    const ok = Math.abs(tg.cents) <= 5;
+    const word = ok ? "Juste" : tg.cents < 0 ? "Trop bas : tends la corde" : "Trop haut : détends la corde";
+    $("verdict").textContent = word;
+    $("verdict").className = "verdict " + (ok ? "ok" : "off");
+    document.querySelectorAll(".peg").forEach((b) => b.classList.toggle("hit", Number(b.dataset.i) === idx && ok));
+    const spoken = `${l.fr} ${ok ? "juste" : tg.cents < 0 ? "trop bas" : "trop haut"}`;
+    if (spoken !== lastSpoken) { lastSpoken = spoken; $("live").textContent = spoken; }
+  }
+
+  function loop() {
+    analyser.getFloatTimeDomainData(buf);
+    const r = T.detectPitch(buf, ctx.sampleRate);
+    const now = performance.now();
+    if (r) {
+      history.push(r.freq);
+      if (history.length > 5) history.shift();
+      const med = [...history].sort((a, b) => a - b)[Math.floor(history.length / 2)];
+      lastHeard = now;
+      show(med);
+    } else if (now - lastHeard > 1500 && history.length) {
+      history = [];
+      $("verdict").textContent = "En écoute…";
+      $("verdict").className = "verdict";
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  async function start() {
+    $("error").innerHTML = "";
+    if (!navigator.mediaDevices?.getUserMedia) {
+      $("error").innerHTML = `<p class="err">Ce navigateur ne donne pas accès au micro ici. Ouvre la page en HTTPS dans Safari ou Chrome.</p>`;
+      return;
+    }
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      await ctx.resume();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 4096;
+      buf = new Float32Array(analyser.fftSize);
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      $("start").textContent = "Arrêter le micro";
+      $("start").setAttribute("aria-pressed", "true");
+      $("verdict").textContent = "En écoute…";
+      loop();
+    } catch (e) {
+      $("error").innerHTML = `<p class="err">Micro refusé ou indisponible. Autorise le micro pour ce site dans les réglages du navigateur, puis réessaie.</p>`;
+    }
+  }
+
+  function stop() {
+    cancelAnimationFrame(raf);
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
+    $("start").textContent = "Démarrer le micro";
+    $("start").setAttribute("aria-pressed", "false");
+    $("verdict").textContent = "Micro arrêté";
+    $("verdict").className = "verdict";
+  }
+
+  $("start").addEventListener("click", () => (stream ? stop() : start()));
+  $("strings").addEventListener("click", (e) => {
+    const b = e.target.closest(".peg");
+    if (!b) return;
+    const i = Number(b.dataset.i);
+    locked = locked === i ? -1 : i;
+    renderStrings();
+    if (locked >= 0) playTone(preset.strings[i]);
+    document.querySelector(`.peg[data-i="${i}"]`)?.focus();
+  });
+  $("preset").addEventListener("change", (e) => {
+    preset = T.PRESETS.find((p) => p.id === e.target.value) || T.PRESETS[0];
+    locked = -1; history = [];
+    store.set("preset", preset.id);
+    renderStrings();
+  });
+  $("a4").addEventListener("change", (e) => {
+    const v = Math.round(Number(e.target.value));
+    a4 = v >= 415 && v <= 466 ? v : 440;
+    e.target.value = a4;
+    store.set("a4", a4);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && stream) stop(); });
+
+  renderStrings();
+}
+</script>
+</body>
+</html>

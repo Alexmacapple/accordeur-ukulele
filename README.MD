@@ -1,0 +1,34 @@
+# Accordeur ukulélé, baryton et mandoline
+
+Accordeur web, sans installation, pour Mac et iPhone. L'écoute du micro reste dans le navigateur : aucun son n'est envoyé.
+
+Page : https://alexmacapple.github.io/accordeur-ukulele/
+
+## Préréglages
+
+De la 4e corde à la 1re, dans l'ordre de jeu :
+
+- Ukulélé standard, sol aigu : G4 C4 E4 A4
+- Ukulélé low G : G3 C4 E4 A4
+- Ukulélé baryton : D3 G3 B3 E4
+- Mandoline ou violon, en quintes : G3 D4 A4 E5
+- Diatonique 3 cordes : D3 A3 D4, ou A3 D4 A4
+- Chromatique : toutes les notes
+
+Diapason réglable de 415 à 466 Hz (440 par défaut). Toucher une corde la fixe comme cible et joue sa note de référence.
+
+## Utilisation sur iPhone
+
+Ouvrir la page dans Safari, autoriser le micro, puis Partager > Sur l'écran d'accueil pour l'avoir comme une application.
+
+## Fichiers
+
+- `tuner-core.js` : détection de hauteur (méthode McLeod, NSDF), préréglages et conversions, sans DOM
+- `index.html` : interface
+- `test/detection.test.js` : tests sur signaux synthétiques
+
+## Tests
+
+```bash
+node --test test/
+```
