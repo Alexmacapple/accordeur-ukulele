@@ -1,0 +1,5 @@
+# ShipGuard session artifacts (added by shipguard init)
+visual-tests/_results/
+.DS_Store
+# visual-tests/_regressions.yaml  # uncomment to keep regression memory out of git
+visual-tests/
