@@ -285,7 +285,8 @@ input[aria-invalid=true]{border-color:var(--off)}
     const r = T.detectPitch(buf, ctx.sampleRate);
     if ($("diag").open && now - lastDiag > 250) { lastDiag = now; showDiag(buf, r, ctx); }
     if (r) {
-      const s = T.smoothPitch(smoother, r.freq);
+      const f = T.correctOctave(r.freq, preset.strings, a4, lockOn() ? locked : -1);
+      const s = T.smoothPitch(smoother, f);
       smoother = s.state;
       lastHeard = now;
       show(s.freq);

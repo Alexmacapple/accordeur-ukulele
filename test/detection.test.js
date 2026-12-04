@@ -108,3 +108,25 @@ test("corde faible qui s'éteint : encore reconnue à 0,6 s (seuil de volume pas
   assert.ok(r, "corde encore audible, mais rien détecté");
   assert.ok(Math.abs(T.cents(r.freq, f)) < 2);
 });
+
+test("octave entendue au lieu de la corde : ramenée à la corde (micro qui perd les graves)", () => {
+  const uke = T.PRESETS.find((p) => p.id === "uke-high-g").strings;
+  const c = (f, s, lock) => T.correctOctave(f, s, 440, lock ?? -1);
+  // do et mi lus une octave trop haut, et à la douzième
+  assert.ok(Math.abs(T.cents(c(523.25, uke), 261.63)) < 1, "do à l'octave");
+  assert.ok(Math.abs(T.cents(c(659.26, uke), 329.63)) < 1, "mi à l'octave");
+  assert.ok(Math.abs(T.cents(c(988.88, uke), 329.63)) < 1, "mi à la douzième");
+  assert.ok(Math.abs(T.cents(c(784.88, uke), 392.44)) < 1, "784 Hz ambigu : octave du sol retenue avant douzième du do");
+  // notes réellement jouées : inchangées
+  for (const f of [261.63, 329.63, 392, 440, 440 * Math.pow(2, -40 / 1200)]) assert.equal(c(f, uke), f);
+  // ukulélé à l'octave : un do5 joué reste un do5
+  const oct = T.PRESETS.find((p) => p.id === "uke-octave").strings;
+  assert.equal(c(523.25, oct), 523.25);
+  // chromatique : aucune correction
+  assert.equal(c(523.25, []), 523.25);
+  // corde fixée sur le do : l'octave est ramenée au do
+  assert.ok(Math.abs(T.cents(c(523.25, uke, 1), 261.63)) < 1);
+  // diatonique ré la ré : la3 lu à l'octave revient au la3
+  const dad = T.PRESETS.find((p) => p.id === "diato-dad").strings;
+  assert.ok(Math.abs(T.cents(c(440, dad), 220)) < 1);
+});

@@ -132,6 +132,18 @@
     return nearestTarget(freq, strings, a4);
   }
 
+  // Petit micro qui perd les graves (téléphone) : la fondamentale disparaît et l'on
+  // entend l'octave ou la douzième. Si la note lue ne tombe sur aucune corde visée
+  // mais que sa moitié ou son tiers tombe juste, on retient la corde.
+  function correctOctave(freq, strings, a4, lockedIndex) {
+    if (!strings.length) return freq;
+    const targets = lockedIndex >= 0 && lockedIndex < strings.length ? [strings[lockedIndex]] : strings;
+    const dist = (f) => Math.min(...targets.map((m) => Math.abs(cents(f, midiToFreq(m, a4)))));
+    if (dist(freq) <= 100) return freq;
+    for (const k of [2, 3]) if (dist(freq / k) <= 50) return freq / k;
+    return freq;
+  }
+
   // Écart arrondi, sans « -0 » : « 0 cent », « +8 cents », « −12 cents ».
   function formatCents(c) {
     const r = Math.round(c);
@@ -188,7 +200,7 @@
     return { strings: strings };
   }
 
-  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, selectTarget, formatCents, parseTuning, newSmoother, smoothPitch };
+  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, selectTarget, correctOctave, formatCents, parseTuning, newSmoother, smoothPitch };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TunerCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
