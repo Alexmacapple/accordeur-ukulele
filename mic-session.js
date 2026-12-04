@@ -72,6 +72,7 @@
       start: start,
       stop: stop,
       get state() { return state; },
+      get track() { return stream ? stream.getTracks()[0] || null : null; },
       get context() { return ctx; },
       setContext(c) { if (!ctx) ctx = c; }
     };

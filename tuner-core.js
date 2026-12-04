@@ -49,7 +49,7 @@
     const o = opts || {};
     const minFreq = o.minFreq ?? 38; // sous le mi grave de la basse (41,2 Hz)
     const maxFreq = o.maxFreq ?? 1400;
-    const rmsGate = o.rmsGate ?? 0.01;
+    const rmsGate = o.rmsGate ?? 0.005; // assez bas pour suivre une corde qui s'éteint
     const minClarity = o.minClarity ?? 0.8;
 
     const n = buf.length;

@@ -160,3 +160,12 @@ test("contexte iPhone reconnu pour guider le refus du micro", () => {
   assert.equal(describeContext(mac, false, 5).kind, "ios-safari", "iPad en mode bureau");
   for (const ua of [safari, chrome, webview]) assert.ok(describeContext(ua, false, 5).help.length > 40);
 });
+
+test("diagnostic : la piste micro active est exposée, et plus après l'arrêt", async () => {
+  const env = fakeEnv();
+  const s = session(env);
+  await s.start();
+  assert.equal(s.track, env.tracks[0]);
+  s.stop();
+  assert.equal(s.track, null);
+});

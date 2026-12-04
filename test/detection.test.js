@@ -96,3 +96,15 @@ test("fréquence d'échantillonnage 44,1 kHz : chaque corde à moins d'un cent",
     });
   }
 });
+
+test("corde faible qui s'éteint : encore reconnue à 0,6 s (seuil de volume pas trop haut)", () => {
+  const f = 261.63, sr = 48000, t0 = 0.6;
+  const buf = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const t = t0 + i / sr;
+    buf[i] = 0.04 * (0.35 * Math.exp(-2.1 * t) * Math.sin(2 * Math.PI * f * t) + Math.exp(-3 * t) * Math.sin(4 * Math.PI * f * t + 1) + 0.6 * Math.exp(-3.9 * t) * Math.sin(6 * Math.PI * f * t + 2));
+  }
+  const r = T.detectPitch(buf, sr);
+  assert.ok(r, "corde encore audible, mais rien détecté");
+  assert.ok(Math.abs(T.cents(r.freq, f)) < 2);
+});

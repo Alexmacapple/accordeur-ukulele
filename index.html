@@ -69,6 +69,9 @@ input[aria-invalid=true]{border-color:var(--off)}
 .lock input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--wood)}
 .peg[aria-pressed=true]{outline:3px dashed var(--wood);outline-offset:2px}
 .hint{font-size:14px;color:var(--muted);margin:4px 0 0}
+.diag{margin-top:24px;font-size:14px;color:var(--muted)}
+.diag summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.diag pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--panel);padding:10px;border-radius:8px;margin:0}
 .hint.bad{color:var(--off)}
 @media(prefers-reduced-motion:reduce){#needle{transition:none}}
 @media(max-width:420px){.row{grid-template-columns:1fr}}
@@ -114,6 +117,11 @@ input[aria-invalid=true]{border-color:var(--off)}
     <p class="small" id="custom-help">Notes séparées par des espaces, avec l'octave : D3 A3 D4, Ré3 La3 Ré4, F#3 ou Sib3. Repère : le la du diapason est A4, le do du milieu du piano C4.</p>
     <p class="err" id="custom-err" hidden></p>
   </form>
+
+  <details class="diag" id="diag">
+    <summary>Diagnostic du micro</summary>
+    <pre id="diag-out">Démarre le micro pour voir les mesures.</pre>
+  </details>
 
   <section class="install" id="install" hidden aria-labelledby="h-install">
     <h2 id="h-install">Installer l'application</h2>
@@ -251,6 +259,23 @@ input[aria-invalid=true]{border-color:var(--off)}
     announce(`${l.fr} ${ok ? "juste" : tg.cents < 0 ? "trop bas" : "trop haut"}`, false);
   }
 
+  // Diagnostic : réglages réellement appliqués par l'appareil et mesures brutes.
+  let lastDiag = 0;
+  function showDiag(b, r, ctx) {
+    let sum = 0;
+    for (let i = 0; i < b.length; i++) sum += b[i] * b[i];
+    const rms = Math.sqrt(sum / b.length);
+    const st = (mic.track && mic.track.getSettings) ? mic.track.getSettings() : {};
+    const yn = (v) => v === undefined ? "?" : v ? "OUI" : "non";
+    $("diag-out").textContent = [
+      `Annulation d'écho : ${yn(st.echoCancellation)} · réduction de bruit : ${yn(st.noiseSuppression)} · gain auto : ${yn(st.autoGainControl)}`,
+      `Échantillonnage : son ${ctx.sampleRate} Hz, micro ${st.sampleRate || "?"} Hz`,
+      `Niveau : ${(20 * Math.log10(rms || 1e-9)).toFixed(0)} dB (seuil −46 dB)`,
+      r ? `Mesure brute : ${r.freq.toFixed(1)} Hz, clarté ${r.clarity.toFixed(2)}` : "Mesure brute : aucune (trop faible ou pas une note)",
+      `Navigateur : ${navigator.userAgent}`
+    ].join("\n");
+  }
+
   function onFrame(analyser, ctx) {
     const now = performance.now();
     if (now - lastDetect < 50) return; // 20 détections par seconde suffisent
@@ -258,6 +283,7 @@ input[aria-invalid=true]{border-color:var(--off)}
     if (!buf || buf.length !== analyser.fftSize) buf = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(buf);
     const r = T.detectPitch(buf, ctx.sampleRate);
+    if ($("diag").open && now - lastDiag > 250) { lastDiag = now; showDiag(buf, r, ctx); }
     if (r) {
       const s = T.smoothPitch(smoother, r.freq);
       smoother = s.state;
