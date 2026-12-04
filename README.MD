@@ -19,7 +19,7 @@ Dans l'ordre de jeu, la 1re corde en dernier :
 - Chromatique : toutes les notes
 - Accordage personnalisé : saisir ses notes avec l'octave, en notation anglaise ou française (`D3 A3 D4`, `Ré3 La3 Ré4`, `F#3`, `Sib3`), de 1 à 12 cordes, de E1 à E6 ; mémorisé sur l'appareil
 
-Diapason réglable de 415 à 466 Hz (440 par défaut). Toucher une corde la fixe comme cible et joue sa note de référence.
+Diapason réglable de 415 à 466 Hz (440 par défaut). La corde jouée est reconnue et s'allume toute seule, en vert quand elle est juste. Toucher un bouton de corde joue sa note de référence.
 
 ## Utilisation sur iPhone
 

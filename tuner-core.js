@@ -120,6 +120,31 @@
     return best;
   }
 
+  // Lissage : médiane des 5 dernières mesures. Une mesure à plus d'un demi-ton
+  // est mise en attente ; confirmée par la suivante, elle remplace l'historique
+  // (on a changé de corde), sinon elle est ignorée (mesure aberrante).
+  function newSmoother() {
+    return { history: [], pending: null };
+  }
+
+  function median(values) {
+    const s = [...values].sort((a, b) => a - b);
+    return s[Math.floor(s.length / 2)];
+  }
+
+  function smoothPitch(state, freq) {
+    let history = state.history;
+    let pending = null;
+    if (!history.length || Math.abs(cents(freq, median(history))) <= 100) {
+      history = [...history, freq].slice(-5);
+    } else if (state.pending !== null && Math.abs(cents(freq, state.pending)) <= 100) {
+      history = [state.pending, freq];
+    } else {
+      pending = freq;
+    }
+    return { freq: median(history), state: { history: history, pending: pending } };
+  }
+
   // Lecture d'un accordage saisi : « D3 A3 D4 », « Ré3 La3 Ré4 », « F#3 Sib3 »…
   // Renvoie { strings: [midi…] } ou { error: "message" }.
   const PC = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11, c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
@@ -145,7 +170,7 @@
     return { strings: strings };
   }
 
-  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, parseTuning };
+  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, parseTuning, newSmoother, smoothPitch };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TunerCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

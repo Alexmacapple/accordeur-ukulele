@@ -42,8 +42,9 @@ h2{font-size:15px;font-weight:700;margin:24px 0 8px;color:var(--muted)}
 @media(max-width:520px){.strings.many{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .peg{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:8px 2px;font:inherit;cursor:pointer;min-height:64px}
 .peg b{display:block;font-size:20px}.peg span{display:block;font-size:13px;color:var(--muted);white-space:nowrap}
-.peg[aria-pressed=true]{border-color:var(--wood);background:var(--panel)}
-.peg.hit{border-color:var(--ok)}
+.peg.on{border-color:var(--wood);background:var(--panel);border-width:3px}
+.peg.on.ok{border-color:var(--ok)}
+.peg.on.ok b::after{content:" ✓";color:var(--ok)}
 .auto{margin-top:8px;font-size:14px;color:var(--muted)}
 select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px;min-height:46px;width:100%}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -84,7 +85,7 @@ input[aria-invalid=true]{border-color:var(--off)}
 
   <h2 id="h-strings">Cordes, dans l'ordre de jeu</h2>
   <div class="strings" id="strings" role="group" aria-labelledby="h-strings"></div>
-  <p class="auto" id="auto">Détection automatique de la corde. Touche une corde pour la fixer et entendre sa note ; touche-la à nouveau pour revenir en automatique.</p>
+  <p class="auto" id="auto">Joue une corde : elle s'allume toute seule, en vert quand elle est juste. Touche un bouton pour entendre la note de référence.</p>
 
   <h2>Réglages</h2>
   <div class="row">
@@ -117,9 +118,8 @@ input[aria-invalid=true]{border-color:var(--off)}
   const ALL = [...T.PRESETS, custom];
   let preset = ALL.find((p) => p.id === store.get("preset", "")) || ALL[0];
   let a4 = Number(store.get("a4", 440)) || 440;
-  let locked = -1;
   let ctx = null, analyser = null, stream = null, buf = null, raf = 0;
-  let history = [], lastHeard = 0, lastSpoken = "";
+  let smoother = T.newSmoother(), lastHeard = 0, lastSpoken = "";
 
   // Graduations du cadran : tous les 10 cents.
   $("ticks").innerHTML = Array.from({ length: 11 }, (_, i) => {
@@ -141,7 +141,7 @@ input[aria-invalid=true]{border-color:var(--off)}
     $("strings").classList.toggle("many", n > 4);
     $("strings").innerHTML = n ? preset.strings.map((m, i) => {
       const l = label(m);
-      return `<button type="button" class="peg" data-i="${i}" aria-pressed="${locked === i}"><b>${l.fr}</b><span>${l.sci}</span><span>corde ${n - i}</span></button>`;
+      return `<button type="button" class="peg" data-i="${i}"><b>${l.fr}</b><span>${l.sci}</span><span>corde ${n - i}</span></button>`;
     }).join("") : `<p class="small">${preset.id === "custom" ? "Saisis ton accordage ci-dessous, dans les réglages." : "Mode chromatique : toutes les notes sont reconnues."}</p>`;
     $("auto").hidden = !n;
     $("custom").hidden = preset.id !== "custom";
@@ -166,9 +166,7 @@ input[aria-invalid=true]{border-color:var(--off)}
   }
 
   function show(freq) {
-    const strings = locked >= 0 ? [preset.strings[locked]] : preset.strings;
-    const tg = T.nearestTarget(freq, strings, a4);
-    const idx = locked >= 0 ? locked : tg.index;
+    const tg = T.nearestTarget(freq, preset.strings, a4);
     const c = Math.max(-50, Math.min(50, tg.cents));
     const l = label(tg.midi);
     $("needle").style.transform = `rotate(${c * 0.9}deg)`;
@@ -180,7 +178,12 @@ input[aria-invalid=true]{border-color:var(--off)}
     const word = ok ? "Juste" : tg.cents < 0 ? "Trop bas : tends la corde" : "Trop haut : détends la corde";
     $("verdict").textContent = word;
     $("verdict").className = "verdict " + (ok ? "ok" : "off");
-    document.querySelectorAll(".peg").forEach((b) => b.classList.toggle("hit", Number(b.dataset.i) === idx && ok));
+    document.querySelectorAll(".peg").forEach((b) => {
+      const on = Number(b.dataset.i) === tg.index;
+      b.classList.toggle("on", on);
+      b.classList.toggle("ok", on && ok);
+      if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    });
     const spoken = `${l.fr} ${ok ? "juste" : tg.cents < 0 ? "trop bas" : "trop haut"}`;
     if (spoken !== lastSpoken) { lastSpoken = spoken; $("live").textContent = spoken; }
   }
@@ -194,13 +197,12 @@ input[aria-invalid=true]{border-color:var(--off)}
     analyser.getFloatTimeDomainData(buf);
     const r = T.detectPitch(buf, ctx.sampleRate);
     if (r) {
-      history.push(r.freq);
-      if (history.length > 5) history.shift();
-      const med = [...history].sort((a, b) => a - b)[Math.floor(history.length / 2)];
+      const s = T.smoothPitch(smoother, r.freq);
+      smoother = s.state;
       lastHeard = now;
-      show(med);
-    } else if (now - lastHeard > 1500 && history.length) {
-      history = [];
+      show(s.freq);
+    } else if (now - lastHeard > 1500 && smoother.history.length) {
+      smoother = T.newSmoother();
       $("verdict").textContent = "En écoute…";
       $("verdict").className = "verdict";
     }
@@ -244,14 +246,11 @@ input[aria-invalid=true]{border-color:var(--off)}
     const b = e.target.closest(".peg");
     if (!b) return;
     const i = Number(b.dataset.i);
-    locked = locked === i ? -1 : i;
-    renderStrings();
-    if (locked >= 0) playTone(preset.strings[i]);
-    document.querySelector(`.peg[data-i="${i}"]`)?.focus();
+    playTone(preset.strings[i]);
   });
   $("preset").addEventListener("change", (e) => {
     preset = ALL.find((p) => p.id === e.target.value) || ALL[0];
-    locked = -1; history = [];
+    smoother = T.newSmoother();
     store.set("preset", preset.id);
     renderStrings();
     if (preset.id === "custom") $("custom-notes").focus();
@@ -273,7 +272,7 @@ input[aria-invalid=true]{border-color:var(--off)}
     $("custom-notes").removeAttribute("aria-invalid");
     $("custom-notes").setAttribute("aria-describedby", "custom-help");
     custom.strings = r.strings;
-    locked = -1; history = [];
+    smoother = T.newSmoother();
     store.set("custom", text.trim());
     renderStrings();
     $("live").textContent = `Accordage appliqué : ${r.strings.map((m) => T.noteName(m).fr).join(", ")}`;
