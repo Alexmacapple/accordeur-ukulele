@@ -96,6 +96,7 @@ input[aria-invalid=true]{border-color:var(--off)}
   </section>
 
   <button class="start" id="start" type="button" aria-pressed="false">Démarrer le micro</button>
+  <p class="hint" id="safari-tip" hidden>Sur iPhone, l'accordeur est plus précis dans Safari : copie l'adresse et ouvre-la dans Safari (et installe l'app depuis Safari).</p>
   <div id="error" role="alert"></div>
 
   <h2 id="h-strings">Cordes, dans l'ordre de jeu</h2>
@@ -420,6 +421,10 @@ input[aria-invalid=true]{border-color:var(--off)}
   if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* hors ligne indisponible, l'accordeur marche quand même */ });
   }
+
+  // Sur iPhone, Chrome, Firefox et Edge traitent le son du micro avant la page : Safari est plus précis.
+  const ctxKind = window.MicSession.describeContext(navigator.userAgent, isStandalone, navigator.maxTouchPoints || 0).kind;
+  $("safari-tip").hidden = !["ios-chrome", "ios-firefox", "ios-edge", "ios-opera"].includes(ctxKind);
 
   renderStrings();
   if (customParsed.error && preset.id === "custom") showCustomError(`Accordage enregistré illisible : ${customParsed.error}`);
