@@ -77,7 +77,25 @@
     };
   }
 
-  const api = { createMicSession };
+  // Où tourne la page, pour expliquer un refus du micro : chaque cas a ses réglages.
+  // ua : navigator.userAgent ; standalone : app installée ; touchPoints : navigator.maxTouchPoints.
+  function describeContext(ua, standalone, touchPoints) {
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+    if (!ios) return { kind: "other", help: "Autorise le micro pour ce site dans les réglages du navigateur (souvent l'icône à gauche de l'adresse), puis recharge la page." };
+    const app = (ua.match(/CriOS|FxiOS|EdgiOS|OPiOS/) || [])[0];
+    const names = { CriOS: "Chrome", FxiOS: "Firefox", EdgiOS: "Edge", OPiOS: "Opera" };
+    if (standalone) return { kind: "ios-app", help: "App installée : ouvre Réglages, Apps, Safari, Micro et choisis Demander ou Autoriser. Ferme ensuite complètement l'app (balaye vers le haut) et rouvre-la." };
+    if (app) {
+      const n = names[app];
+      return { kind: "ios-" + n.toLowerCase(), help: `Dans ${n} sur iPhone : ouvre Réglages, Apps, ${n} et active Micro. Dans ${n}, touche l'icône à gauche de l'adresse et autorise le micro si l'option apparaît. Ferme ensuite complètement ${n} (balaye vers le haut), rouvre la page et appuie sur Démarrer.` };
+    }
+    if (!/Safari\//.test(ua) || /GSA\/|FBAN|FBAV|Instagram|Line\/|WhatsApp/.test(ua)) {
+      return { kind: "ios-inapp", help: "Cette page est ouverte dans une autre app (Messages, Mail, WhatsApp, Google…), qui bloque le micro. Ouvre-la dans Safari ou Chrome : menu ⋯ ou icône boussole, « Ouvrir dans Safari »." };
+    }
+    return { kind: "ios-safari", help: "Dans Safari : touche « aA » à gauche de l'adresse, Réglages du site web, Micro : Autoriser, puis recharge la page. Vérifie aussi Réglages, Apps, Safari, Micro : Demander ou Autoriser." };
+  }
+
+  const api = { createMicSession, describeContext };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.MicSession = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

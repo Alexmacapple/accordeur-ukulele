@@ -294,9 +294,7 @@ input[aria-invalid=true]{border-color:var(--off)}
     if (r.status === "busy" || r.status === "cancelled") return;
     setButton(false, "Démarrer le micro");
     setIdle("Micro arrêté");
-    const how = isIOS
-      ? "Sur iPhone : dans Safari, touche « aA » (ou l'icône à gauche de l'adresse), puis Réglages du site web, Micro : Autoriser, et recharge la page. Vérifie aussi Réglages, Apps, Safari, Micro. Si la page s'est ouverte dans une autre app (Messages, Mail, WhatsApp…), ouvre-la dans Safari."
-      : "Autorise le micro pour ce site dans les réglages du navigateur (souvent l'icône à gauche de l'adresse), puis recharge la page.";
+    const how = window.MicSession.describeContext(navigator.userAgent, isStandalone, navigator.maxTouchPoints || 0).help;
     $("error").innerHTML = r.kind === "denied"
       ? `<p class="err">Micro refusé. ${how} <small>(${r.name})</small></p>`
       : `<p class="err">Le micro n'a pas pu démarrer. Vérifie qu'aucune autre application ne l'utilise, puis réessaie. <small>(${r.name})</small></p>`;
@@ -372,7 +370,7 @@ input[aria-invalid=true]{border-color:var(--off)}
   if (!isStandalone) {
     $("install").hidden = false;
     $("install-help").textContent = isIOS
-      ? "Sur iPhone ou iPad : dans Safari, touche Partager (le carré avec une flèche), puis « Sur l'écran d'accueil »."
+      ? "Sur iPhone ou iPad : touche Partager (le carré avec une flèche, dans Safari comme dans Chrome), puis « Sur l'écran d'accueil » ou « Ajouter à l'écran d'accueil »."
       : "Dans le menu du navigateur : « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
   }
   let installEvent = null;

@@ -143,3 +143,20 @@ test("erreur : le nom technique de l'erreur est renvoyé pour le message", async
   const r = await session(env).start();
   assert.equal(r.name, "NotAllowedError");
 });
+
+test("contexte iPhone reconnu pour guider le refus du micro", () => {
+  const { describeContext } = require("../mic-session.js");
+  const safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
+  const chrome = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/138.0 Mobile/15E148 Safari/604.1";
+  const webview = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
+  const gmail = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/380.0 Mobile/15E148 Safari/604.1";
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15";
+  assert.equal(describeContext(safari, false, 0).kind, "ios-safari");
+  assert.equal(describeContext(safari, true, 5).kind, "ios-app");
+  assert.equal(describeContext(chrome, false, 5).kind, "ios-chrome");
+  assert.equal(describeContext(webview, false, 5).kind, "ios-inapp");
+  assert.equal(describeContext(gmail, false, 5).kind, "ios-inapp");
+  assert.equal(describeContext(mac, false, 0).kind, "other");
+  assert.equal(describeContext(mac, false, 5).kind, "ios-safari", "iPad en mode bureau");
+  for (const ua of [safari, chrome, webview]) assert.ok(describeContext(ua, false, 5).help.length > 40);
+});
