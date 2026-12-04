@@ -397,9 +397,15 @@ input[aria-invalid=true]{border-color:var(--off)}
   // Installation : bouton natif (Chrome, Edge, Android), sinon la marche à suivre.
   if (!isStandalone) {
     $("install").hidden = false;
-    $("install-help").textContent = isIOS
-      ? "Sur iPhone ou iPad : touche Partager (le carré avec une flèche, dans Safari comme dans Chrome), puis « Sur l'écran d'accueil » ou « Ajouter à l'écran d'accueil »."
-      : "Dans le menu du navigateur : « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
+    const macSafari = !isIOS && /Macintosh/.test(navigator.userAgent) && /Version\/[\d.]+.*Safari\//.test(navigator.userAgent);
+    const iosOther = /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+    $("install-help").textContent = isIOS && iosOther
+      ? "Sur iPhone, dans Chrome (ou Firefox, Edge) : touche le bouton Partager à droite de l'adresse (le carré avec une flèche), puis fais défiler et touche « Ajouter à l'écran d'accueil ». Pour un meilleur son, installe plutôt depuis Safari."
+      : isIOS
+      ? "Sur iPhone ou iPad, dans Safari : touche « ⋯ » à côté de l'adresse (ou directement le bouton Partager, le carré avec une flèche), puis Partager, puis fais défiler et touche « Sur l'écran d'accueil ». Laisse « Ouvrir comme app web » activé, puis Ajouter."
+      : macSafari
+        ? "Sur Mac, dans Safari : menu Fichier, puis « Ajouter au Dock… », puis Ajouter."
+        : "Dans le menu du navigateur : « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
   }
   let installEvent = null;
   window.addEventListener("beforeinstallprompt", (e) => {
