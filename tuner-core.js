@@ -13,6 +13,8 @@
     { id: "uke-d-hawaii", label: "Ukulélé hawaïen en ré, réentrant (= standard capo 2)", strings: [69, 62, 66, 71] },
     { id: "uke-low-g", label: "Ukulélé low G (sol grave)", strings: [55, 60, 64, 69] },
     { id: "baritone", label: "Ukulélé baryton", strings: [50, 55, 59, 64] },
+    { id: "guitar", label: "Guitare standard", strings: [40, 45, 50, 55, 59, 64] },
+    { id: "bass", label: "Basse 4 cordes standard", strings: [28, 33, 38, 43] },
     { id: "mandolin", label: "Mandoline / violon (quintes)", strings: [55, 62, 69, 76] },
     { id: "diato-dad", label: "Diatonique 3 cordes, ré la ré", strings: [50, 57, 62] },
     { id: "diato-ada", label: "Diatonique 3 cordes, la ré la", strings: [57, 62, 69] },
@@ -42,7 +44,7 @@
   // Renvoie { freq, clarity } ou null (silence ou signal non périodique).
   function detectPitch(buf, sr, opts) {
     const o = opts || {};
-    const minFreq = o.minFreq || 60;
+    const minFreq = o.minFreq || 38; // sous le mi grave de la basse (41,2 Hz)
     const maxFreq = o.maxFreq || 1400;
     const rmsGate = o.rmsGate === undefined ? 0.01 : o.rmsGate;
     const minClarity = o.minClarity || 0.8;
@@ -121,7 +123,7 @@
   // Lecture d'un accordage saisi : « D3 A3 D4 », « Ré3 La3 Ré4 », « F#3 Sib3 »…
   // Renvoie { strings: [midi…] } ou { error: "message" }.
   const PC = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11, c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
-  const MIDI_MIN = 36; // C2, 65 Hz
+  const MIDI_MIN = 28; // E1, 41 Hz
   const MIDI_MAX = 88; // E6, 1319 Hz
   const MAX_STRINGS = 12;
 
@@ -137,7 +139,7 @@
       if (m[3] === undefined) return { error: `Ajoute l'octave à ${tok.toUpperCase()}, par exemple ${tok.toUpperCase()}3 ou ${tok.toUpperCase()}4.` };
       const acc = m[2] === "#" || m[2] === "♯" ? 1 : m[2] ? -1 : 0;
       const midi = (Number(m[3]) + 1) * 12 + PC[m[1]] + acc;
-      if (midi < MIDI_MIN || midi > MIDI_MAX) return { error: `${tok.toUpperCase()} est hors plage : de C2 à E6.` };
+      if (midi < MIDI_MIN || midi > MIDI_MAX) return { error: `${tok.toUpperCase()} est hors plage : de E1 à E6.` };
       strings.push(midi);
     }
     return { strings: strings };

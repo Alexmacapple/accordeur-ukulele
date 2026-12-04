@@ -37,3 +37,17 @@ test("préréglage hawaïen en ré, réentrant : A4 D4 F#4 B4, soit le standard 
   const standard = T.PRESETS.find((x) => x.id === "uke-high-g").strings;
   assert.deepEqual(p.strings, standard.map((m) => m + 2));
 });
+
+test("préréglage guitare standard : E2 A2 D3 G3 B3 E4", () => {
+  const p = T.PRESETS.find((x) => x.id === "guitar");
+  assert.ok(p, "préréglage absent");
+  assert.deepEqual(p.strings, T.parseTuning("E2 A2 D3 G3 B3 E4").strings);
+});
+
+test("préréglage basse 4 cordes : E1 A1 D2 G2, saisie personnalisée jusqu'à E1", () => {
+  const p = T.PRESETS.find((x) => x.id === "bass");
+  assert.ok(p, "préréglage absent");
+  assert.deepEqual(p.strings, T.parseTuning("E1 A1 D2 G2").strings);
+  assert.equal(T.parseTuning("E1").error, undefined);
+  assert.match(T.parseTuning("D1").error, /hors plage/);
+});

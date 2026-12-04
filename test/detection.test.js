@@ -70,3 +70,13 @@ test("mode chromatique : note la plus proche et nom français", () => {
   assert.equal(T.noteName(t.midi).fr, "Do♯");
   assert.equal(T.noteName(50).sci, "D3");
 });
+
+test("mi grave de guitare à fondamentale faible : pas d'erreur d'octave", () => {
+  const f = T.midiToFreq(40, 440);
+  for (const detune of [-25, 0, 25]) {
+    const fd = f * Math.pow(2, detune / 1200);
+    const r = T.detectPitch(pluck(fd, { amps: [0.25, 1, 0.8, 0.5, 0.3] }), SR);
+    assert.ok(r, `rien détecté à ${detune} cents`);
+    assert.ok(Math.abs(T.cents(r.freq, fd)) < 1, `détecté ${r.freq.toFixed(2)} Hz au lieu de ${fd.toFixed(2)}`);
+  }
+});

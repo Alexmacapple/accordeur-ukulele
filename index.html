@@ -38,9 +38,10 @@ main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px) 40px}
 .start{display:block;width:100%;margin:14px 0 0;padding:14px;border:0;border-radius:14px;background:var(--wood);color:var(--wood-ink);font:inherit;font-size:18px;font-weight:700;cursor:pointer;min-height:52px}
 .start[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 h2{font-size:15px;font-weight:700;margin:24px 0 8px;color:var(--muted)}
-.strings{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px}
-.peg{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:8px 4px;font:inherit;cursor:pointer;min-height:64px}
-.peg b{display:block;font-size:20px}.peg span{font-size:13px;color:var(--muted)}
+.strings{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:8px}
+@media(max-width:520px){.strings.many{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.peg{border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:8px 2px;font:inherit;cursor:pointer;min-height:64px}
+.peg b{display:block;font-size:20px}.peg span{display:block;font-size:13px;color:var(--muted);white-space:nowrap}
 .peg[aria-pressed=true]{border-color:var(--wood);background:var(--panel)}
 .peg.hit{border-color:var(--ok)}
 .auto{margin-top:8px;font-size:14px;color:var(--muted)}
@@ -61,7 +62,7 @@ input[aria-invalid=true]{border-color:var(--off)}
 </style>
 </head>
 <body>
-<header><h1>Accordeur ukulélé, baryton et mandoline</h1></header>
+<header><h1>Accordeur ukulélé, mandoline, guitare et basse</h1></header>
 <main>
   <section class="dial" aria-label="Cadran d'accordage">
     <svg viewBox="0 0 300 170" aria-hidden="true">
@@ -136,9 +137,11 @@ input[aria-invalid=true]{border-color:var(--off)}
 
   function renderStrings() {
     const n = preset.strings.length;
+    $("strings").style.setProperty("--cols", n && n <= 4 ? n : n ? 6 : 1);
+    $("strings").classList.toggle("many", n > 4);
     $("strings").innerHTML = n ? preset.strings.map((m, i) => {
       const l = label(m);
-      return `<button type="button" class="peg" data-i="${i}" aria-pressed="${locked === i}"><b>${l.fr}</b><span>${l.sci} · corde ${n - i}</span></button>`;
+      return `<button type="button" class="peg" data-i="${i}" aria-pressed="${locked === i}"><b>${l.fr}</b><span>${l.sci}</span><span>corde ${n - i}</span></button>`;
     }).join("") : `<p class="small">${preset.id === "custom" ? "Saisis ton accordage ci-dessous, dans les réglages." : "Mode chromatique : toutes les notes sont reconnues."}</p>`;
     $("auto").hidden = !n;
     $("custom").hidden = preset.id !== "custom";
@@ -182,10 +185,14 @@ input[aria-invalid=true]{border-color:var(--off)}
     if (spoken !== lastSpoken) { lastSpoken = spoken; $("live").textContent = spoken; }
   }
 
+  let lastDetect = 0;
   function loop() {
+    raf = requestAnimationFrame(loop);
+    const now = performance.now();
+    if (now - lastDetect < 50) return; // 20 détections par seconde suffisent
+    lastDetect = now;
     analyser.getFloatTimeDomainData(buf);
     const r = T.detectPitch(buf, ctx.sampleRate);
-    const now = performance.now();
     if (r) {
       history.push(r.freq);
       if (history.length > 5) history.shift();
@@ -197,7 +204,6 @@ input[aria-invalid=true]{border-color:var(--off)}
       $("verdict").textContent = "En écoute…";
       $("verdict").className = "verdict";
     }
-    raf = requestAnimationFrame(loop);
   }
 
   async function start() {
