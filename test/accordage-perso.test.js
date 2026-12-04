@@ -59,3 +59,11 @@ test("préréglage ukulélé à l'octave réentrant : G5 C5 E5 A5, le standard u
   const standard = T.PRESETS.find((x) => x.id === "uke-high-g").strings;
   assert.deepEqual(p.strings, standard.map((m) => m + 12));
 });
+
+test("préréglage hawaïen en ré grave : A3 D4 F#4 B4, soit le low G capo 2", () => {
+  const p = T.PRESETS.find((x) => x.id === "uke-d-low-a");
+  assert.ok(p, "préréglage absent");
+  assert.deepEqual(p.strings, T.parseTuning("A3 D4 F#4 B4").strings);
+  const lowG = T.PRESETS.find((x) => x.id === "uke-low-g").strings;
+  assert.deepEqual(p.strings, lowG.map((m) => m + 2));
+});

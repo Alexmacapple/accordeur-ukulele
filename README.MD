@@ -10,6 +10,7 @@ Dans l'ordre de jeu, la 1re corde en dernier :
 
 - Ukulélé standard, sol aigu : G4 C4 E4 A4
 - Ukulélé hawaïen en ré, réentrant : A4 D4 F#4 B4, les notes du standard avec un capodastre en 2e case
+- Ukulélé hawaïen en ré grave : A3 D4 F#4 B4, les notes du low G avec un capodastre en 2e case
 - Ukulélé à l'octave, réentrant : G5 C5 E5 A5, le standard une octave plus haut
 - Ukulélé low G : G3 C4 E4 A4
 - Ukulélé baryton : D3 G3 B3 E4
