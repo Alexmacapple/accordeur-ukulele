@@ -80,3 +80,19 @@ test("mi grave de guitare à fondamentale faible : pas d'erreur d'octave", () =>
     assert.ok(Math.abs(T.cents(r.freq, fd)) < 1, `détecté ${r.freq.toFixed(2)} Hz au lieu de ${fd.toFixed(2)}`);
   }
 });
+
+test("fréquence d'échantillonnage 44,1 kHz : chaque corde à moins d'un cent", () => {
+  const sr = 44100;
+  for (const p of T.PRESETS) {
+    p.strings.forEach((midi) => {
+      for (const detune of [-25, 0, 25]) {
+        const f = T.midiToFreq(midi, 440) * Math.pow(2, detune / 1200);
+        const buf = new Float32Array(N);
+        for (let i = 0; i < N; i++) buf[i] = 0.3 * (Math.sin(2 * Math.PI * f * i / sr) + 0.5 * Math.sin(4 * Math.PI * f * i / sr + 1));
+        const r = T.detectPitch(buf, sr);
+        assert.ok(r, `${p.id} ${midi} ${detune} : rien détecté`);
+        assert.ok(Math.abs(T.cents(r.freq, f)) < 1, `${p.id} ${midi} ${detune} : ${T.cents(r.freq, f).toFixed(2)} cents`);
+      }
+    });
+  }
+});

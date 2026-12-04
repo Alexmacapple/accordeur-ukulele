@@ -1,0 +1,123 @@
+// Cycle du micro (mic-session.js) avec un faux navigateur : node --test test/
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createMicSession } = require("../mic-session.js");
+
+// Faux navigateur : chaque demande de micro répond après `delay` ms
+// et crée une piste dont on peut vérifier l'état.
+function fakeEnv(opts) {
+  const o = opts || {};
+  const tracks = [];
+  const nodes = [];
+  const frames = new Map();
+  let frameId = 0;
+  const ctx = {
+    sampleRate: 48000,
+    state: "suspended",
+    resume() { this.state = "running"; return Promise.resolve(); },
+    suspend() { this.state = "suspended"; return Promise.resolve(); },
+    createAnalyser() {
+      if (o.analyserThrows) throw new Error("analyseur indisponible");
+      const n = { fftSize: 2048, connected: true, disconnect() { this.connected = false; }, getFloatTimeDomainData() {} };
+      nodes.push(n);
+      return n;
+    },
+    createMediaStreamSource() {
+      const n = { connected: false, connect() { this.connected = true; }, disconnect() { this.connected = false; } };
+      nodes.push(n);
+      return n;
+    }
+  };
+  const env = {
+    tracks, nodes, frames, ctx,
+    getUserMedia() {
+      return new Promise((resolve, reject) => setTimeout(() => {
+        if (o.deny) { const e = new Error("refus"); e.name = "NotAllowedError"; reject(e); return; }
+        const t = { readyState: "live", stop() { this.readyState = "ended"; } };
+        tracks.push(t);
+        resolve({ getTracks: () => [t] });
+      }, o.delay ?? 20));
+    },
+    createContext: () => ctx,
+    requestFrame(cb) { frameId++; frames.set(frameId, cb); return frameId; },
+    cancelFrame(id) { frames.delete(id); },
+    live: () => tracks.filter((t) => t.readyState === "live").length
+  };
+  return env;
+}
+
+function session(env) {
+  return createMicSession({
+    getUserMedia: env.getUserMedia, createContext: env.createContext,
+    requestFrame: env.requestFrame, cancelFrame: env.cancelFrame, onFrame() {}
+  });
+}
+
+test("démarrage normal puis arrêt : plus aucune piste, ni boucle, ni nœud connecté", async () => {
+  const env = fakeEnv();
+  const s = session(env);
+  assert.equal((await s.start()).status, "started");
+  assert.equal(s.state, "running");
+  assert.equal(env.live(), 1);
+  assert.equal(env.frames.size, 1, "boucle d'analyse lancée");
+  s.stop();
+  assert.equal(s.state, "idle");
+  assert.equal(env.live(), 0);
+  assert.equal(env.frames.size, 0, "boucle arrêtée");
+  assert.ok(env.nodes.every((n) => !n.connected), "nœuds audio déconnectés");
+});
+
+test("double appui pendant la demande d'autorisation : un seul micro, tout coupé à l'arrêt", async () => {
+  const env = fakeEnv({ delay: 50 });
+  const s = session(env);
+  const p1 = s.start();
+  const r2 = await s.start();
+  assert.equal(r2.status, "busy");
+  assert.equal((await p1).status, "started");
+  assert.equal(env.tracks.length, 1, "une seule demande de micro");
+  s.stop();
+  assert.equal(env.live(), 0);
+});
+
+test("arrêt pendant la demande : le micro accordé ensuite est refermé aussitôt", async () => {
+  const env = fakeEnv({ delay: 50 });
+  const s = session(env);
+  const p = s.start();
+  s.stop();
+  assert.equal((await p).status, "cancelled");
+  assert.equal(env.live(), 0);
+  assert.equal(env.frames.size, 0);
+  assert.equal(s.state, "idle");
+});
+
+test("échec après l'ouverture du micro : micro refermé, cause « failed » et non « denied »", async () => {
+  const env = fakeEnv({ analyserThrows: true });
+  const s = session(env);
+  const r = await s.start();
+  assert.equal(r.status, "error");
+  assert.equal(r.kind, "failed");
+  assert.equal(env.live(), 0);
+  assert.equal(s.state, "idle");
+});
+
+test("refus d'autorisation : cause « denied », session prête à réessayer", async () => {
+  const env = fakeEnv({ deny: true });
+  const s = session(env);
+  const r = await s.start();
+  assert.equal(r.status, "error");
+  assert.equal(r.kind, "denied");
+  assert.equal(s.state, "idle");
+});
+
+test("redémarrage après arrêt : nouvelle piste active, l'ancienne reste arrêtée", async () => {
+  const env = fakeEnv();
+  const s = session(env);
+  await s.start();
+  s.stop();
+  assert.equal((await s.start()).status, "started");
+  assert.equal(env.tracks.length, 2);
+  assert.equal(env.live(), 1);
+  assert.equal(env.tracks[0].readyState, "ended");
+  s.stop();
+});

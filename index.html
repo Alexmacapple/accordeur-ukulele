@@ -15,10 +15,9 @@
    COLOUR and TYPE : bois de koa, touche sombre, vert juste, rouge faux ; police système.
    LAYOUT : une colonne, cadran en haut, cordes dessous, réglages en bas. */
 :root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#15100c);--ink:light-dark(#1e1713,#f4ece4);--muted:light-dark(#6b5d52,#b9a999);
-  --wood:light-dark(#7a3f1d,#a8602f);--wood-ink:#fff7ef;--panel:light-dark(#f7efe8,#221913);
-  --ok:light-dark(#16824a,#3fc77d);--off:light-dark(#c2362e,#ff6b5f);--line:light-dark(#e3d6cb,#3a2c22)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+  --bg:#ffffff;--ink:#1e1713;--muted:#6b5d52;--wood:#7a3f1d;--wood-ink:#fff7ef;--panel:#f7efe8;
+  --ok:#16824a;--off:#c2362e;--line:#e3d6cb}
+@media(prefers-color-scheme:dark){:root{--bg:#15100c;--ink:#f4ece4;--muted:#b9a999;--wood:#a8602f;--panel:#221913;--ok:#3fc77d;--off:#ff6b5f;--line:#3a2c22}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -58,6 +57,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .apply{flex:none;border:0;border-radius:12px;background:var(--wood);color:var(--wood-ink);font:inherit;font-weight:700;padding:0 18px;min-height:46px;cursor:pointer}
 input[aria-invalid=true]{border-color:var(--off)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dial.idle #needle{opacity:.3}
+.lock{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px;color:var(--ink);cursor:pointer;min-height:44px}
+.lock input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--wood)}
+.peg[aria-pressed=true]{outline:3px dashed var(--wood);outline-offset:2px}
+.hint{font-size:14px;color:var(--muted);margin:4px 0 0}
+.hint.bad{color:var(--off)}
 @media(prefers-reduced-motion:reduce){#needle{transition:none}}
 @media(max-width:420px){.row{grid-template-columns:1fr}}
 </style>
@@ -65,7 +70,7 @@ input[aria-invalid=true]{border-color:var(--off)}
 <body>
 <header><h1>Accordeur ukulélé, mandoline, guitare et basse</h1></header>
 <main>
-  <section class="dial" aria-label="Cadran d'accordage">
+  <section class="dial idle" id="dial" aria-label="Cadran d'accordage">
     <svg viewBox="0 0 300 170" aria-hidden="true">
       <path d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="14" stroke-linecap="round"/>
       <path class="zone" d="M150 150 L139.5 30.5 A120 120 0 0 1 160.5 30.5 Z"/>
@@ -86,11 +91,12 @@ input[aria-invalid=true]{border-color:var(--off)}
   <h2 id="h-strings">Cordes, dans l'ordre de jeu</h2>
   <div class="strings" id="strings" role="group" aria-labelledby="h-strings"></div>
   <p class="auto" id="auto">Joue une corde : elle s'allume toute seule, en vert quand elle est juste. Touche un bouton pour entendre la note de référence.</p>
+  <label class="lock" id="lock-row"><input type="checkbox" id="lock"> Choisir la corde moi-même (corde très désaccordée)</label>
 
   <h2>Réglages</h2>
   <div class="row">
     <div><label for="preset">Instrument</label><select id="preset"></select></div>
-    <div><label for="a4">Diapason, la en Hz</label><input id="a4" type="number" inputmode="numeric" min="415" max="466" step="1" value="440"></div>
+    <div><label for="a4">Diapason, la en Hz</label><input id="a4" type="number" inputmode="numeric" min="415" max="466" step="1" value="440" aria-describedby="a4-help"><p class="hint" id="a4-help">De 415 à 466 Hz.</p></div>
   </div>
   <form class="custom" id="custom" hidden>
     <label for="custom-notes">Ton accordage, de la corde la plus grave (ou 4e) à la 1re</label>
@@ -101,25 +107,29 @@ input[aria-invalid=true]{border-color:var(--off)}
     <p class="small" id="custom-help">Notes séparées par des espaces, avec l'octave : D3 A3 D4, Ré3 La3 Ré4, F#3 ou Sib3. Repère : le la du diapason est A4, le do du milieu du piano C4.</p>
     <p class="err" id="custom-err" hidden></p>
   </form>
-  <p class="small">Mandoline : les deux cordes d'une paire sur la même note. Ukulélé sol aigu : la corde de sol est plus aiguë que le do. L'écoute ne sort pas de ton appareil.</p>
 </main>
 <script src="tuner-core.js"></script>
+<script src="mic-session.js"></script>
 <script>
 {
   const T = window.TunerCore;
   const $ = (id) => document.getElementById(id);
   const store = {
     get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } }
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* stockage indisponible : réglages non mémorisés */ } }
   };
+  const A4_MIN = 415, A4_MAX = 466;
+  const validA4 = (v) => Number.isInteger(v) && v >= A4_MIN && v <= A4_MAX;
 
   const customText = store.get("custom", "D3 A3 D4");
-  const custom = { id: "custom", label: "Accordage personnalisé…", strings: T.parseTuning(customText).strings || [] };
+  const customParsed = T.parseTuning(customText);
+  const custom = { id: "custom", label: "Accordage personnalisé…", strings: customParsed.strings || [] };
   const ALL = [...T.PRESETS, custom];
   let preset = ALL.find((p) => p.id === store.get("preset", "")) || ALL[0];
-  let a4 = Number(store.get("a4", 440)) || 440;
-  let ctx = null, analyser = null, stream = null, buf = null, raf = 0;
-  let smoother = T.newSmoother(), lastHeard = 0, lastSpoken = "";
+  const storedA4 = Math.round(Number(store.get("a4", 440)));
+  let a4 = validA4(storedA4) ? storedA4 : 440;
+  let locked = -1;
+  let smoother = T.newSmoother(), lastHeard = 0, lastDetect = 0, lastSpoken = "", lastSpokenAt = 0, buf = null;
 
   // Graduations du cadran : tous les 10 cents.
   $("ticks").innerHTML = Array.from({ length: 11 }, (_, i) => {
@@ -134,22 +144,50 @@ input[aria-invalid=true]{border-color:var(--off)}
   $("a4").value = a4;
 
   function label(midi) { const n = T.noteName(midi); return { fr: n.fr, sci: n.sci }; }
+  const lockOn = () => $("lock").checked;
 
   function renderStrings() {
     const n = preset.strings.length;
+    if (locked >= n) locked = -1;
     $("strings").style.setProperty("--cols", n && n <= 4 ? n : n ? 6 : 1);
     $("strings").classList.toggle("many", n > 4);
     $("strings").innerHTML = n ? preset.strings.map((m, i) => {
       const l = label(m);
-      return `<button type="button" class="peg" data-i="${i}"><b>${l.fr}</b><span>${l.sci}</span><span>corde ${n - i}</span></button>`;
+      const pressed = lockOn() ? ` aria-pressed="${locked === i}"` : "";
+      return `<button type="button" class="peg" data-i="${i}"${pressed}><b>${l.fr}</b><span>${l.sci}</span><span>corde ${n - i}</span></button>`;
     }).join("") : `<p class="small">${preset.id === "custom" ? "Saisis ton accordage ci-dessous, dans les réglages." : "Mode chromatique : toutes les notes sont reconnues."}</p>`;
     $("auto").hidden = !n;
+    $("lock-row").hidden = !n;
+    $("auto").textContent = lockOn()
+      ? (locked >= 0 ? `Corde fixée : ${label(preset.strings[locked]).fr}. Touche une autre corde pour en changer, ou décoche la case pour revenir en automatique.` : "Touche la corde que tu veux accorder.")
+      : "Joue une corde : elle s'allume toute seule, en vert quand elle est juste. Touche un bouton pour entendre la note de référence.";
     $("custom").hidden = preset.id !== "custom";
+  }
+
+  function showCustomError(msg) {
+    const err = $("custom-err");
+    err.textContent = msg;
+    err.hidden = false;
+    $("custom-notes").setAttribute("aria-invalid", "true");
+    $("custom-notes").setAttribute("aria-describedby", "custom-err custom-help");
+  }
+
+  function announce(text, force) {
+    const now = performance.now();
+    if (text === lastSpoken || (!force && now - lastSpokenAt < 1500)) return;
+    lastSpoken = text; lastSpokenAt = now;
+    $("live").textContent = text;
+  }
+
+  function audioContext() {
+    let ac = mic.context;
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); mic.setContext(ac); }
+    return ac;
   }
 
   function playTone(midi) {
     try {
-      const ac = ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
+      const ac = audioContext();
       ac.resume();
       const t = ac.currentTime, f = T.midiToFreq(midi, a4);
       const g = ac.createGain();
@@ -162,21 +200,32 @@ input[aria-invalid=true]{border-color:var(--off)}
         o.frequency.value = f * h; og.gain.value = a;
         o.connect(og).connect(g); o.start(t); o.stop(t + 2.3);
       });
-    } catch (e) { /* son de référence indisponible */ }
+    } catch (e) {
+      $("error").innerHTML = `<p class="err">Ce navigateur ne peut pas jouer la note de référence.</p>`;
+    }
+  }
+
+  function setIdle(message) {
+    smoother = T.newSmoother();
+    $("dial").classList.add("idle");
+    $("verdict").textContent = message;
+    $("verdict").className = "verdict";
+    document.querySelectorAll(".peg").forEach((b) => b.classList.remove("ok"));
+    announce(message, true);
   }
 
   function show(freq) {
-    const tg = T.nearestTarget(freq, preset.strings, a4);
+    const tg = T.selectTarget(freq, preset.strings, a4, lockOn() ? locked : -1);
     const c = Math.max(-50, Math.min(50, tg.cents));
     const l = label(tg.midi);
+    $("dial").classList.remove("idle");
     $("needle").style.transform = `rotate(${c * 0.9}deg)`;
     $("note").innerHTML = `${l.fr}<small>${l.sci}</small>`;
     $("freq").textContent = `${freq.toFixed(1)} Hz`;
-    $("cents").textContent = `${tg.cents > 0 ? "+" : ""}${tg.cents.toFixed(0)} cents`;
+    $("cents").textContent = T.formatCents(tg.cents);
     $("target").textContent = `cible ${T.midiToFreq(tg.midi, a4).toFixed(1)} Hz`;
     const ok = Math.abs(tg.cents) <= 5;
-    const word = ok ? "Juste" : tg.cents < 0 ? "Trop bas : tends la corde" : "Trop haut : détends la corde";
-    $("verdict").textContent = word;
+    $("verdict").textContent = ok ? "Juste" : tg.cents < 0 ? "Trop bas : tends la corde" : "Trop haut : détends la corde";
     $("verdict").className = "verdict " + (ok ? "ok" : "off");
     document.querySelectorAll(".peg").forEach((b) => {
       const on = Number(b.dataset.i) === tg.index;
@@ -184,16 +233,14 @@ input[aria-invalid=true]{border-color:var(--off)}
       b.classList.toggle("ok", on && ok);
       if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     });
-    const spoken = `${l.fr} ${ok ? "juste" : tg.cents < 0 ? "trop bas" : "trop haut"}`;
-    if (spoken !== lastSpoken) { lastSpoken = spoken; $("live").textContent = spoken; }
+    announce(`${l.fr} ${ok ? "juste" : tg.cents < 0 ? "trop bas" : "trop haut"}`, false);
   }
 
-  let lastDetect = 0;
-  function loop() {
-    raf = requestAnimationFrame(loop);
+  function onFrame(analyser, ctx) {
     const now = performance.now();
     if (now - lastDetect < 50) return; // 20 détections par seconde suffisent
     lastDetect = now;
+    if (!buf || buf.length !== analyser.fftSize) buf = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(buf);
     const r = T.detectPitch(buf, ctx.sampleRate);
     if (r) {
@@ -202,54 +249,69 @@ input[aria-invalid=true]{border-color:var(--off)}
       lastHeard = now;
       show(s.freq);
     } else if (now - lastHeard > 1500 && smoother.history.length) {
-      smoother = T.newSmoother();
-      $("verdict").textContent = "En écoute…";
-      $("verdict").className = "verdict";
+      setIdle("En écoute…");
     }
+  }
+
+  const mic = window.MicSession.createMicSession({
+    getUserMedia: (c) => navigator.mediaDevices.getUserMedia(c),
+    createContext: () => new (window.AudioContext || window.webkitAudioContext)(),
+    requestFrame: (cb) => requestAnimationFrame(cb),
+    cancelFrame: (id) => cancelAnimationFrame(id),
+    onFrame: onFrame
+  });
+
+  function setButton(running, text) {
+    $("start").textContent = text;
+    $("start").setAttribute("aria-pressed", String(running));
   }
 
   async function start() {
     $("error").innerHTML = "";
-    if (!navigator.mediaDevices?.getUserMedia) {
-      $("error").innerHTML = `<p class="err">Ce navigateur ne donne pas accès au micro ici. Ouvre la page en HTTPS dans Safari ou Chrome.</p>`;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) {
+      $("error").innerHTML = `<p class="err">Ce navigateur ne donne pas accès au micro ici. Ouvre la page en HTTPS dans un navigateur récent (Safari, Chrome, Firefox, Edge).</p>`;
       return;
     }
-    try {
-      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      await ctx.resume();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 4096;
-      buf = new Float32Array(analyser.fftSize);
-      ctx.createMediaStreamSource(stream).connect(analyser);
-      $("start").textContent = "Arrêter le micro";
-      $("start").setAttribute("aria-pressed", "true");
-      $("verdict").textContent = "En écoute…";
-      loop();
-    } catch (e) {
-      $("error").innerHTML = `<p class="err">Micro refusé ou indisponible. Autorise le micro pour ce site dans les réglages du navigateur, puis réessaie.</p>`;
-    }
+    setButton(true, "Arrêter le micro");
+    $("verdict").textContent = "Autorise le micro si le navigateur le demande…";
+    const r = await mic.start();
+    if (r.status === "started") { lastHeard = performance.now(); setIdle("En écoute…"); return; }
+    if (r.status === "busy" || r.status === "cancelled") return;
+    setButton(false, "Démarrer le micro");
+    setIdle("Micro arrêté");
+    $("error").innerHTML = r.kind === "denied"
+      ? `<p class="err">Micro refusé. Autorise le micro pour ce site dans les réglages du navigateur, puis réessaie.</p>`
+      : `<p class="err">Le micro n'a pas pu démarrer. Vérifie qu'aucune autre application ne l'utilise, puis réessaie.</p>`;
   }
 
   function stop() {
-    cancelAnimationFrame(raf);
-    stream?.getTracks().forEach((t) => t.stop());
-    stream = null;
-    $("start").textContent = "Démarrer le micro";
-    $("start").setAttribute("aria-pressed", "false");
-    $("verdict").textContent = "Micro arrêté";
-    $("verdict").className = "verdict";
+    mic.stop();
+    setButton(false, "Démarrer le micro");
+    setIdle("Micro arrêté");
   }
 
-  $("start").addEventListener("click", () => (stream ? stop() : start()));
+  $("start").addEventListener("click", () => (mic.state === "idle" ? start() : stop()));
   $("strings").addEventListener("click", (e) => {
     const b = e.target.closest(".peg");
     if (!b) return;
     const i = Number(b.dataset.i);
     playTone(preset.strings[i]);
+    if (lockOn()) {
+      locked = i;
+      smoother = T.newSmoother();
+      renderStrings();
+      document.querySelector(`.peg[data-i="${i}"]`)?.focus();
+      announce(`Corde fixée : ${label(preset.strings[i]).fr}`, true);
+    }
+  });
+  $("lock").addEventListener("change", () => {
+    locked = -1;
+    smoother = T.newSmoother();
+    renderStrings();
   });
   $("preset").addEventListener("change", (e) => {
     preset = ALL.find((p) => p.id === e.target.value) || ALL[0];
+    locked = -1;
     smoother = T.newSmoother();
     store.set("preset", preset.id);
     renderStrings();
@@ -259,33 +321,37 @@ input[aria-invalid=true]{border-color:var(--off)}
     e.preventDefault();
     const text = $("custom-notes").value;
     const r = T.parseTuning(text);
-    const err = $("custom-err");
-    if (r.error) {
-      err.textContent = r.error;
-      err.hidden = false;
-      $("custom-notes").setAttribute("aria-invalid", "true");
-      $("custom-notes").setAttribute("aria-describedby", "custom-err custom-help");
-      $("custom-notes").focus();
-      return;
-    }
-    err.hidden = true;
+    if (r.error) { showCustomError(r.error); $("custom-notes").focus(); return; }
+    $("custom-err").hidden = true;
     $("custom-notes").removeAttribute("aria-invalid");
     $("custom-notes").setAttribute("aria-describedby", "custom-help");
     custom.strings = r.strings;
+    locked = -1;
     smoother = T.newSmoother();
     store.set("custom", text.trim());
     renderStrings();
-    $("live").textContent = `Accordage appliqué : ${r.strings.map((m) => T.noteName(m).fr).join(", ")}`;
+    announce(`Accordage appliqué : ${r.strings.map((m) => T.noteName(m).fr).join(", ")}`, true);
   });
   $("a4").addEventListener("change", (e) => {
     const v = Math.round(Number(e.target.value));
-    a4 = v >= 415 && v <= 466 ? v : 440;
-    e.target.value = a4;
-    store.set("a4", a4);
+    const help = $("a4-help");
+    if (validA4(v)) {
+      a4 = v;
+      store.set("a4", a4);
+      help.textContent = "De 415 à 466 Hz.";
+      help.classList.remove("bad");
+      e.target.removeAttribute("aria-invalid");
+    } else {
+      help.textContent = `${e.target.value || "Valeur vide"} : hors plage. Le diapason reste à ${a4} Hz (de 415 à 466).`;
+      help.classList.add("bad");
+      e.target.setAttribute("aria-invalid", "true");
+      e.target.value = a4;
+    }
   });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && stream) stop(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && mic.state !== "idle") stop(); });
 
   renderStrings();
+  if (customParsed.error && preset.id === "custom") showCustomError(`Accordage enregistré illisible : ${customParsed.error}`);
 }
 </script>
 </body>

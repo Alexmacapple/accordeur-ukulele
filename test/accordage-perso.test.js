@@ -26,7 +26,6 @@ test("erreurs explicites", () => {
   assert.match(T.parseTuning("D3 H3").error, /H3/);
   assert.match(T.parseTuning("C1").error, /hors plage/);
   assert.match(T.parseTuning("C8").error, /hors plage/);
-  assert.match(T.parseTuning(Array(13).fill("A4").join(" ")).error, /12 cordes/);
   assert.equal(T.parseTuning("D3 A3").error, undefined);
 });
 
@@ -66,4 +65,36 @@ test("préréglage hawaïen en ré grave : A3 D4 F#4 B4, soit le low G capo 2", 
   assert.deepEqual(p.strings, T.parseTuning("A3 D4 F#4 B4").strings);
   const lowG = T.PRESETS.find((x) => x.id === "uke-low-g").strings;
   assert.deepEqual(p.strings, lowG.map((m) => m + 2));
+});
+
+test("corde fixée : la cible reste la corde choisie, même très désaccordée", () => {
+  const s = T.PRESETS.find((x) => x.id === "uke-high-g").strings;
+  const f = 440 * Math.pow(2, -110 / 1200); // corde de la trop basse, plus près du sol
+  const auto = T.selectTarget(f, s, 440, -1);
+  assert.equal(auto.index, 0, "en automatique, la voisine (sol) est visée");
+  const fixe = T.selectTarget(f, s, 440, 3);
+  assert.equal(fixe.index, 3);
+  assert.equal(fixe.midi, 69);
+  assert.ok(Math.abs(fixe.cents + 110) < 0.5, `écart ${fixe.cents}`);
+  assert.equal(T.selectTarget(f, s, 440, 9).index, 0, "index hors préréglage : retour en automatique");
+});
+
+test("affichage des cents sans « -0 » ni « +0 »", () => {
+  assert.equal(T.formatCents(-0.4), "0 cent");
+  assert.equal(T.formatCents(0.4), "0 cent");
+  assert.equal(T.formatCents(-12.4), "−12 cents");
+  assert.equal(T.formatCents(7.6), "+8 cents");
+  assert.equal(T.formatCents(-0.6), "−1 cent");
+});
+
+test("plus de limite arbitraire du nombre de cordes", () => {
+  assert.equal(T.parseTuning(Array(13).fill("A4").join(" ")).strings.length, 13);
+});
+
+test("options de détection : une valeur 0 est respectée (minClarity)", () => {
+  const noise = new Float32Array(4096);
+  let seed = 3;
+  for (let i = 0; i < noise.length; i++) noise[i] = (((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1) * 0.3;
+  assert.equal(T.detectPitch(noise, 48000), null, "par défaut, le bruit ne donne aucune note");
+  assert.notEqual(T.detectPitch(noise, 48000, { minClarity: 0 }), null, "minClarity 0 doit désactiver le seuil, pas être remplacé par 0,8");
 });

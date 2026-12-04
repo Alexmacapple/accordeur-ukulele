@@ -46,10 +46,10 @@
   // Renvoie { freq, clarity } ou null (silence ou signal non périodique).
   function detectPitch(buf, sr, opts) {
     const o = opts || {};
-    const minFreq = o.minFreq || 38; // sous le mi grave de la basse (41,2 Hz)
-    const maxFreq = o.maxFreq || 1400;
-    const rmsGate = o.rmsGate === undefined ? 0.01 : o.rmsGate;
-    const minClarity = o.minClarity || 0.8;
+    const minFreq = o.minFreq ?? 38; // sous le mi grave de la basse (41,2 Hz)
+    const maxFreq = o.maxFreq ?? 1400;
+    const rmsGate = o.rmsGate ?? 0.01;
+    const minClarity = o.minClarity ?? 0.8;
 
     const n = buf.length;
     let sum = 0;
@@ -122,6 +122,23 @@
     return best;
   }
 
+  // Corde visée : la corde fixée par la personne si elle est valide, sinon la plus proche.
+  function selectTarget(freq, strings, a4, lockedIndex) {
+    if (lockedIndex >= 0 && lockedIndex < strings.length) {
+      const midi = strings[lockedIndex];
+      return { index: lockedIndex, midi: midi, cents: cents(freq, midiToFreq(midi, a4)) };
+    }
+    return nearestTarget(freq, strings, a4);
+  }
+
+  // Écart arrondi, sans « -0 » : « 0 cent », « +8 cents », « −12 cents ».
+  function formatCents(c) {
+    const r = Math.round(c);
+    if (r === 0) return "0 cent";
+    const n = Math.abs(r);
+    return `${r > 0 ? "+" : "−"}${n} cent${n > 1 ? "s" : ""}`;
+  }
+
   // Lissage : médiane des 5 dernières mesures. Une mesure à plus d'un demi-ton
   // est mise en attente ; confirmée par la suivante, elle remplace l'historique
   // (on a changé de corde), sinon elle est ignorée (mesure aberrante).
@@ -152,13 +169,11 @@
   const PC = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11, c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
   const MIDI_MIN = 28; // E1, 41 Hz
   const MIDI_MAX = 88; // E6, 1319 Hz
-  const MAX_STRINGS = 12;
 
   function parseTuning(text) {
     const plain = String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     const tokens = plain.split(/[\s,;]+/).filter(Boolean);
     if (!tokens.length) return { error: "Saisis au moins une note, par exemple D3 A3 D4." };
-    if (tokens.length > MAX_STRINGS) return { error: "12 cordes au maximum." };
     const strings = [];
     for (const tok of tokens) {
       const m = /^(do|re|mi|fa|sol|la|si|[a-g])(#|♯|b|♭)?(\d)?$/.exec(tok);
@@ -172,7 +187,7 @@
     return { strings: strings };
   }
 
-  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, parseTuning, newSmoother, smoothPitch };
+  const api = { PRESETS, midiToFreq, freqToMidiFloat, noteName, cents, detectPitch, nearestTarget, selectTarget, formatCents, parseTuning, newSmoother, smoothPitch };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TunerCore = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
