@@ -29,3 +29,11 @@ test("erreurs explicites", () => {
   assert.match(T.parseTuning(Array(13).fill("A4").join(" ")).error, /12 cordes/);
   assert.equal(T.parseTuning("D3 A3").error, undefined);
 });
+
+test("préréglage hawaïen en ré, réentrant : A4 D4 F#4 B4, soit le standard capo 2", () => {
+  const p = T.PRESETS.find((x) => x.id === "uke-d-hawaii");
+  assert.ok(p, "préréglage absent");
+  assert.deepEqual(p.strings, T.parseTuning("A4 D4 F#4 B4").strings);
+  const standard = T.PRESETS.find((x) => x.id === "uke-high-g").strings;
+  assert.deepEqual(p.strings, standard.map((m) => m + 2));
+});

@@ -10,6 +10,7 @@
   // Notes en MIDI, de la corde la plus grave (ou la 4e) à la 1re, dans l'ordre de jeu.
   const PRESETS = [
     { id: "uke-high-g", label: "Ukulélé standard (sol aigu)", strings: [67, 60, 64, 69] },
+    { id: "uke-d-hawaii", label: "Ukulélé hawaïen en ré, réentrant (= standard capo 2)", strings: [69, 62, 66, 71] },
     { id: "uke-low-g", label: "Ukulélé low G (sol grave)", strings: [55, 60, 64, 69] },
     { id: "baritone", label: "Ukulélé baryton", strings: [50, 55, 59, 64] },
     { id: "mandolin", label: "Mandoline / violon (quintes)", strings: [55, 62, 69, 76] },

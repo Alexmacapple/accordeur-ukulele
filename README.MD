@@ -9,6 +9,7 @@ Page : https://alexmacapple.github.io/accordeur-ukulele/
 De la 4e corde à la 1re, dans l'ordre de jeu :
 
 - Ukulélé standard, sol aigu : G4 C4 E4 A4
+- Ukulélé hawaïen en ré, réentrant : A4 D4 F#4 B4, les notes du standard avec un capodastre en 2e case
 - Ukulélé low G : G3 C4 E4 A4
 - Ukulélé baryton : D3 G3 B3 E4
 - Mandoline ou violon, en quintes : G3 D4 A4 E5
